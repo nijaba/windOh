@@ -12,6 +12,7 @@ const { UI } = require('./hs/ui.js');
 const { Actions } = require('./hs/actions.js');
 const { Palette } = require('./hs/palette.js');
 const { KeyboardMode } = require('./hs/keyboard.js');
+const { Hover } = require('./hs/hover.js');
 
 const HYPER = ['ctrl', 'alt', 'cmd'];
 const DEFAULT_HOTKEYS = {
@@ -45,10 +46,12 @@ const windOh = {
     this.actions = new Actions(this);
     this.palette = new Palette(this);
     this.keyboardMode = new KeyboardMode(this);
+    this.hover = new Hover(this);
     this.store.onChange = () => { this.bindHotkeysFromConfig(); this.actions.bindHotkeys(); };
     this.store.watch();
     this.engine.start();
     this.actions.start();
+    this.hover.start();
     if (this.store.config.options.menuBar !== false) this.ui.startMenu();
     this.bindHotkeysFromConfig();
     hs.urlevent.bind('windoh', (name, params) => this.handleURL(params || {}));
@@ -63,6 +66,7 @@ const windOh = {
     try { hs.urlevent.bind('windoh', null); } catch (e) {}
     if (this.palette) { try { this.palette.close(); } catch (e) {} }
     if (this.keyboardMode) { try { this.keyboardMode.exit(); } catch (e) {} }
+    if (this.hover) { try { this.hover.stop(); } catch (e) {} }
     if (this.actions) { try { this.actions.stop(); } catch (e) {} }
     if (this.engine) { try { this.engine.stop(); } catch (e) {} }
     if (this.store) { try { this.store.unwatch(); } catch (e) {} }

@@ -2,17 +2,17 @@
 
 windOh is a Spoon for [Hammerspoon 2](https://www.hammerspoon.org/2) that saves your window
 layouts and puts them back when your displays change. Plug in a monitor, wake your Mac or
-undock it, and your windows go where you left them. It also has window actions and a keyboard
-mode. Hover move/resize is coming.
+undock it, and your windows go where you left them. It also has window actions, a keyboard
+mode, and moving or resizing windows by holding keys and pointing. A settings window is coming.
 
-Status: milestone 3 of 5 (layouts, actions and keyboard mode).
+Status: milestone 4 of 5 (layouts, actions, keyboard mode and hover move/resize).
 
 ## Install
 
 Install the Spoon once, from the Hammerspoon 2 Console:
 
 ```js
-hs.spoons.install('windOh', { source: 'nijaba/windOh', ref: 'v0.3' })
+hs.spoons.install('windOh', { source: 'nijaba/windOh', ref: 'v0.4' })
 ```
 
 Then load and start it in `~/.config/hammerspoon2/init.js`:
@@ -154,6 +154,46 @@ The default `keys` are Fill Screen, Center, Revert and `"exit"`. For example:
   "step": 100,
   "keys": { "space": "Thirds", "return": "Fill Screen", "escape": "exit" }
 }
+```
+
+## Hover move and resize
+
+Hold ⌃⌥ and move the pointer: the window under it follows. Hold ⌃⌥⇧ instead to resize it from
+the corner nearest the pointer, while the opposite corner stays put. You don't need to click;
+let go of the keys to stop. Each move or resize is one undo step (⌃⌥⌘ Z).
+
+- The keys must match exactly, so ⌃⌥⌘ (the hotkey keys) never starts a hover. The first 3 pt
+  of pointer movement are ignored, so a small wobble while you reach for a hotkey doesn't nudge
+  the window.
+- The window is looked up once, when the keys go down. Over the desktop, it starts as soon as
+  the pointer reaches a window.
+- Nothing happens while a mouse button is held, so drags and selections are left alone. A click
+  during a hover ends it, and the click still goes through.
+- It doesn't start while keyboard mode or the palette is open, or when you let go of ⌘ after a
+  ⌃⌥⌘ hotkey and are left holding ⌃⌥.
+- A window never gets smaller than 120 × 80 pt this way. If an app keeps a window bigger or
+  smaller than asked, the fixed corner still stays put.
+- Panels and dialogs are skipped: pointing at one moves the window behind it.
+
+![Resizing in outline style: the frame shows the new size; the window follows on release](docs/images/m4-outline-resize.png)
+
+Settings go in `hover` in the settings file:
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `enabled` | `true` | Turn hover move and resize on or off |
+| `move` | `["ctrl", "alt"]` | Keys to hold for moving; `null` turns moving off |
+| `resize` | `["ctrl", "alt", "shift"]` | Keys to hold for resizing; `null` turns resizing off |
+| `corner` | `"nearest"` | `nearest`, or `bottomRight` to always resize from the bottom-right corner |
+| `style` | `"live"` | `live`: the window follows. `outline`: a frame follows and the window moves when you let go |
+| `raise` | `true` | Bring the window to the front when it starts moving |
+
+Key names are `ctrl`, `alt`, `shift` and `cmd`; `control`, `option` and `command` work too. Each
+set needs ctrl, alt or cmd (shift alone is held while typing), can't be ⌃⌥⌘ (the hotkey keys),
+and move and resize can't use the same keys. For example:
+
+```json
+"hover": { "move": ["ctrl", "cmd"], "resize": ["ctrl", "cmd", "shift"], "style": "outline" }
 ```
 
 ## App rules
