@@ -372,3 +372,4 @@ No screenshots: every window on screen was the owner's, so none go in the repo.
 - Installed v0.5.1 as the owner's stable build.
 - `dev/hs-switch.sh dev` had saved a config with the command-line hook still on as "stable",
   because the "ipc" switch ran first. It now leaves that line out; the owner's config was fixed.
+
