@@ -288,3 +288,25 @@ test('keyboard mode only moves to a display that is really beside this one', () 
   assert.equal(K.arrowFrame({ op: 'halves', dir: 'up' }, { frame: { x: 0, y: 30, w: 3840, h: 1065 }, screens, screen: 0 }), null);
   assert.ok(K.arrowFrame({ op: 'display', dir: 'right' }, { frame: { x: 100, y: 100, w: 800, h: 600 }, screens, screen: 0 }));
 });
+
+test('review fixes: direction-only moves, layouts, validation, min-size halves', () => {
+  const K = require('../windOh.spoon2/core/keyboard.js');
+  const A = require('../windOh.spoon2/core/actions.js');
+  const screens = [{ frame: { x: 0, y: 0, w: 1000, h: 800 } }];
+  // Overhanging the right edge: → doesn't pull it left; ← moves it left.
+  const over = { x: 900, y: 100, w: 400, h: 300 };
+  assert.equal(K.arrowFrame({ op: 'move', dir: 'right' }, { frame: over, screens, screen: 0 }), null);
+  assert.equal(K.arrowFrame({ op: 'move', dir: 'left' }, { frame: over, screens, screen: 0 }).x, 850);
+  // AZERTY "?" is shift+","; Russian layout vim by position.
+  assert.deepEqual(K.resolveKey(',', ['shift'], {}, [], '?', 46), { kind: 'help' });
+  assert.equal(K.resolveKey('р', [], {}, [], 'р', 4).dir, 'left');
+  assert.equal(K.resolveKey('р', [], { vim: false }, [], 'р', 4), null);
+  // Validation.
+  assert.match(K.keyboardProblem('x', []), /object/);
+  assert.match(K.keyboardProblem({ vim: 'yes' }, []), /true or false/);
+  assert.match(K.keyboardProblem({ keys: { space: 'Halves' } }, A.defaultActions()), /folder/);
+  // A left "half" that an app keeps wider than half still counts: ⌘← again goes to the next display.
+  const two = [{ frame: { x: 0, y: 0, w: 1000, h: 800 } }, { frame: { x: -1000, y: 0, w: 1000, h: 800 } }];
+  const r = K.arrowFrame({ op: 'halves', dir: 'left' }, { frame: { x: 0, y: 0, w: 560, h: 800 }, screens: two, screen: 0 });
+  assert.deepEqual(r, { x: -500, y: 0, w: 500, h: 800 });
+});

@@ -121,6 +121,21 @@
     check('opening the palette ends keyboard mode', !km().active && W().palette.isOpen, 'km=' + km().active);
     W().palette.close();
 
+    // Holding a key down: an action key runs once; an arrow repeats.
+    const post = (k, down) => hs.eventtap.makeKeyEvent(k, down, []).post();
+    await put(a, R(s.x + 400, s.y + 300, 800, 600)); a.focus(); await sleep(0.4);
+    await key(HY, 'space', 0.5);
+    const onBig = () => { const f = fr(a); return f.x >= s.x && f.x < s.x + s.w; };
+    post('n', true); await sleep(0.3); post('n', true); await sleep(0.3); post('n', true); await sleep(0.3); post('n', false); await sleep(0.6);
+    check('holding N runs Next Display once', !onBig() && km().active, JSON.stringify(fr(a)));
+    await key([], 'escape');
+    await put(a, R(s.x + 400, s.y + 300, 800, 600)); a.focus(); await sleep(0.4);
+    await key(HY, 'space', 0.5);
+    for (let i = 0; i < 4; i++) { post('right', true); await sleep(0.15); }
+    post('right', false); await sleep(0.6);
+    check('holding → keeps moving', fr(a).x >= s.x + 400 + 150, JSON.stringify(fr(a)));
+    await key([], 'escape');
+
     return results;
   }
 

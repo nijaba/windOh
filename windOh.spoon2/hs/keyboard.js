@@ -50,18 +50,27 @@ class KeyboardMode {
     this.winId = id;
     this.undoId = null;
     this.lastKey = Date.now();
+    this.held = new Set();          // keys down now: a second keyDown without keyUp is a repeat
+    this.busy = false;              // an arrow move is being applied
+    // Modifiers still held from ⌃⌥⌘Space: keys are ignored (not "unused") until they're let go.
+    this.waitRelease = hs.eventtap.currentModifiers().length > 0;
     if (this.showSheet == null) this.showSheet = this.kb.cheatSheet !== false;
-    this.draw();
-
-    // A modify tap: keys keyboard mode uses are taken; any other key ends it and goes through.
-    const T = hs.eventtap.eventTypes;
-    this.tap = hs.eventtap.addWatcher([T.keyDown], ev => this.onKey(ev));
-    if (!this.tap) { this.exit(); this.spoon.ui.alert('Keyboard mode needs Accessibility access'); return false; }
-    this.tap.start();
-    this.clickTap = hs.eventtap.addWatcher([T.leftMouseDown, T.rightMouseDown], () => { hs.timer.doAfter(0, () => this.exit()); return true; }, true);
-    if (this.clickTap) this.clickTap.start();
-    // Ends when another window comes to the front, or after the timeout; follows the window.
-    this.watch = hs.timer.doEvery(0.25, () => this.tick());
+    try {
+      // Ends when another window comes to the front, or after the timeout; follows the window.
+      this.watch = hs.timer.doEvery(0.25, () => this.tick());
+      this.draw();
+      // A modify tap: keys keyboard mode uses are taken; any other key ends it and goes through.
+      const T = hs.eventtap.eventTypes;
+      this.tap = hs.eventtap.addWatcher([T.keyDown, T.keyUp], ev => this.onKey(ev));
+      if (!this.tap) { this.exit(); this.spoon.ui.alert('Keyboard mode needs Accessibility access'); return false; }
+      this.tap.start();
+      this.clickTap = hs.eventtap.addWatcher([T.leftMouseDown, T.rightMouseDown], () => { hs.timer.doAfter(0, () => this.exit()); return true; }, true);
+      if (this.clickTap) this.clickTap.start();
+    } catch (e) {
+      console.log('[windOh] keyboard mode could not start: ' + e.message);
+      this.exit();
+      return false;
+    }
     return true;
   }
 
@@ -76,6 +85,8 @@ class KeyboardMode {
 
   tick() {
     if (!this.active) return;
+    if (this.tap && !this.tap.isEnabled()) { try { this.tap.start(); } catch (e) { return this.exit(); } }   // macOS turned it off
+    if (this.waitRelease && hs.eventtap.currentModifiers().length === 0) this.waitRelease = false;
     const t = this.kb.timeoutSeconds;
     if (sys.focusedId() !== this.winId || (t > 0 && Date.now() - this.lastKey > t * 1000)) return this.exit();
     const f = sys.frameOf(this.winId);
@@ -84,14 +95,33 @@ class KeyboardMode {
   }
 
   onKey(ev) {
+    const T = hs.eventtap.eventTypes;
+    const code = ev.keyCode;
+    if (ev.code === T.keyUp) {
+      // Our keys' keyUps are taken too, so apps don't see a keyUp without its keyDown.
+      if (this.held.has(code)) { this.held.delete(code); return hs.eventtap.consume; }
+      return hs.eventtap.emit;
+    }
     const flags = ev.flags || [];
     // ⌃⌥⌘ combinations are windOh's own hotkeys (toggle, emergency stop): let them through.
     if (['ctrl', 'alt', 'cmd'].every(m => flags.includes(m))) return hs.eventtap.emit;
-    const name = (hs.keycodes.names && hs.keycodes.names[ev.keyCode]) || ev.characters || '';
-    const cmd = K.resolveKey(name, flags, this.spoon.store.config.keyboard, this.actionList);
-    if (!cmd) { hs.timer.doAfter(0, () => this.exit()); return hs.eventtap.emit; }
+    const repeat = this.held.has(code);
+    const name = (hs.keycodes.names && hs.keycodes.names[code]) || '';
+    const cmd = K.resolveKey(name, flags, this.spoon.store.config.keyboard, this.actionList, ev.characters, code);
+    if (!cmd) {
+      if (this.waitRelease && flags.some(f => f === 'ctrl' || f === 'alt' || f === 'cmd')) return hs.eventtap.consume;   // still holding the hotkey's modifiers
+      hs.timer.doAfter(0, () => this.exit());
+      return hs.eventtap.emit;
+    }
+    this.held.add(code);
     this.lastKey = Date.now();
-    hs.timer.doAfter(0, () => { try { this.perform(cmd); } catch (e) { console.log('[windOh] keyboard mode: ' + e.message); } });
+    // Holding a key: arrows repeat (skipping while a move is still being applied); others don't.
+    if (repeat && (cmd.kind !== 'arrow' || this.busy)) return hs.eventtap.consume;
+    if (cmd.kind === 'arrow') this.busy = true;
+    hs.timer.doAfter(0, () => {
+      try { this.perform(cmd); } catch (e) { console.log('[windOh] keyboard mode: ' + e.message); }
+      this.busy = false;
+    });
     return hs.eventtap.consume;
   }
 

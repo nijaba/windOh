@@ -191,3 +191,23 @@ No screenshots in this iteration: nothing visible was built yet, and the test wi
   modifier, both displays, Return/Tab/action keys, one undo per session, ? toggling, and each
   way of ending. The milestone 2 checks reran at 20 of 20.
 - The owner's 15 windows were restored exactly, and Hammerspoon is back on stable v0.2.
+
+### Review fixes (Sonnet milestone 3 review: pass with fixes, all 8 applied)
+- Arrow moves never go against their key's direction. A window hanging past an edge used to
+  snap back when you pressed toward that edge.
+- `?` and vim keys work on other keyboard layouts. The typed character is used too, and vim
+  keys fall back to their US key positions.
+- Starting keyboard mode can't half-fail: any error leaves nothing running, and the timer
+  starts before the key tap.
+- Stricter settings checks: `keyboard` must be an object, `vim` and `cheatSheet` must be
+  true/false, and a plain folder isn't accepted for Return/Tab/Space/Esc.
+- Holding a key: actions run once, and arrows keep repeating but skip while a move is still
+  being applied. Key-ups of the keys keyboard mode uses are taken too.
+- If macOS turns the key tap off, it's turned back on.
+- Modifiers still held from ⌃⌥⌘Space don't end the mode. This one isn't checked on screen
+  (synthetic keystrokes don't hold keys).
+- ⌘ + arrow recognises a half even when an app keeps the window a bit wider than half.
+- The rerun caught one regression from these fixes (Shift+/ no longer opened the list, since
+  synthetic keys report "/"), which is now fixed.
+- 176 unit tests. On screen: 31 of 31 keyboard checks (2 new for holding a key) and 20 of 20
+  milestone 2 checks. The owner's windows were restored exactly.

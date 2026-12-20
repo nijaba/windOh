@@ -30,6 +30,7 @@ const KEYBOARD_DEFAULTS = {
 const ARROW_OPS = ['move', 'moveFree', 'halves', 'edge', 'display', 'grow'];
 const DIRS = { left: 'left', right: 'right', up: 'up', down: 'down' };
 const VIM = { h: 'left', j: 'down', k: 'up', l: 'right' };
+const VIM_CODES = { 4: 'left', 38: 'down', 40: 'up', 37: 'right' };   // H J K L on a US keyboard
 const SPECIAL = ['return', 'tab', 'space', 'escape'];
 
 function settings(kb) {
@@ -56,12 +57,16 @@ const same = (set, list) => set.size === list.length && list.every(m => set.has(
 // chars: the characters typed (for "?"). Returns
 //   {kind: "arrow", op, dir, fine}  |  {kind: "action", name}  |  {kind: "exit"}  |  {kind: "help"}
 // or null: not a keyboard-mode key (the caller ends keyboard mode and lets the key through).
-function resolveKey(key, flags, kb, actions) {
+function resolveKey(key, flags, kb, actions, chars, code) {
   const k = settings(kb);
   const m = modSet(flags);
   key = String(key || '').toLowerCase();
-  if (key === '?' || (key === '/' && same(m, ['shift']))) return { kind: 'help' };
-  const dir = DIRS[key] || (k.vim && VIM[key]) || null;
+  const ch = String(chars || '').toLowerCase();
+  if (ch === '?' || key === '?' || (key === '/' && same(m, ['shift']))) return { kind: 'help' };
+  // Vim keys by name, by the character typed, or (on layouts without these letters) by position.
+  const latin = /^[a-z]$/.test(key);
+  const vimDir = k.vim ? (VIM[key] || (!latin && (VIM[ch] || VIM_CODES[code])) || null) : null;
+  const dir = DIRS[key] || vimDir || null;
   if (dir) {
     if (m.size === 0) return { kind: 'arrow', op: k.arrows, dir, fine: false };
     if (same(m, ['shift'])) return { kind: 'arrow', op: k.arrows === 'moveFree' ? 'moveFree' : 'move', dir, fine: true };
@@ -78,7 +83,7 @@ function resolveKey(key, flags, kb, actions) {
     if (v === 'exit') return { kind: 'exit' };
     return v ? { kind: 'action', name: v } : null;
   }
-  const a = actionForKey(key, actions);
+  const a = actionForKey(key, actions) || (ch && ch !== key ? actionForKey(ch, actions) : null);
   return a ? { kind: 'action', name: a.name } : null;
 }
 
@@ -110,8 +115,15 @@ function gridRect(g, area) {
 function halfOf(dir, area) { return gridRect(HALF[dir], area); }
 
 // Which half of the area the frame is, if any.
+// Edges must match within 3 pt; the inner edge may be further out for apps with a minimum size.
 function whichHalf(f, area) {
-  for (const d of Object.keys(HALF)) if (G.nearlyEqual(f, halfOf(d, area), 3)) return d;
+  const n = (a, b) => Math.abs(a - b) <= 3;
+  const right = f.x + f.w, bottom = f.y + f.h, ar = area.x + area.w, ab = area.y + area.h;
+  const fullH = n(f.y, area.y) && n(bottom, ab), fullW = n(f.x, area.x) && n(right, ar);
+  if (fullH && n(f.x, area.x) && !n(right, ar) && f.w >= area.w / 2 - 3) return 'left';
+  if (fullH && n(right, ar) && !n(f.x, area.x) && f.w >= area.w / 2 - 3) return 'right';
+  if (fullW && n(f.y, area.y) && !n(bottom, ab) && f.h >= area.h / 2 - 3) return 'up';
+  if (fullW && n(bottom, ab) && !n(f.y, area.y) && f.h >= area.h / 2 - 3) return 'down';
   return null;
 }
 
@@ -146,9 +158,9 @@ function arrowFrame(cmd, ctx, kb) {
   switch (cmd.op) {
     case 'move': {
       // Stays on the display: stops at its edges (a window bigger than it keeps its size).
-      const x = Math.min(Math.max(f.x + dx * step, area.x), Math.max(area.x, area.x + area.w - f.w));
-      const y = Math.min(Math.max(f.y + dy * step, area.y), Math.max(area.y, area.y + area.h - f.h));
-      r = { x: dx ? x : f.x, y: dy ? y : f.y, w: f.w, h: f.h };
+      // Never against the key's direction: a window already past an edge just doesn't move that way.
+      const along = (p, d, lo, hi) => d > 0 ? Math.max(p, Math.min(p + step, hi)) : d < 0 ? Math.min(p, Math.max(p - step, lo)) : p;
+      r = { x: along(f.x, dx, area.x, area.x + area.w - f.w), y: along(f.y, dy, area.y, area.y + area.h - f.h), w: f.w, h: f.h };
       break;
     }
     case 'moveFree': r = { x: f.x + dx * step, y: f.y + dy * step, w: f.w, h: f.h }; break;
@@ -203,6 +215,8 @@ function cheatSheet(kb, actions) {
 // Why config.keyboard can't be used, or null. (hotkeys are checked elsewhere.)
 function keyboardProblem(kb, actions) {
   if (kb == null) return null;
+  if (typeof kb !== 'object' || Array.isArray(kb)) return '"keyboard" must be an object';
+  for (const b of ['vim', 'cheatSheet']) if (kb[b] !== undefined && typeof kb[b] !== 'boolean') return '"keyboard.' + b + '" must be true or false';
   const num = (n, min) => kb[n] === undefined || (typeof kb[n] === 'number' && Number.isFinite(kb[n]) && kb[n] >= min);
   if (!num('step', 1)) return '"keyboard.step" must be a number from 1';
   if (!num('fineStep', 1)) return '"keyboard.fineStep" must be a number from 1';
@@ -213,7 +227,9 @@ function keyboardProblem(kb, actions) {
     for (const [key, v] of Object.entries(kb.keys)) {
       if (!SPECIAL.includes(key)) return '"keyboard.keys" can only set ' + SPECIAL.join(', ');
       if (v === null || v === 'exit') continue;
-      if (typeof v !== 'string' || !A.findAction(actions || [], v)) return '"keyboard.keys.' + key + '" uses a missing action "' + v + '"';
+      const a = typeof v === 'string' && A.findAction(actions || [], v);
+      if (!a) return '"keyboard.keys.' + key + '" uses a missing action "' + v + '"';
+      if (a.type === 'folder' && !a.chain) return '"keyboard.keys.' + key + '": "' + v + '" is a folder; pick an action';
     }
   }
   return null;
