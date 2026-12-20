@@ -32,7 +32,16 @@
     const stamped = dir + '/arrangement-' + data.savedAt.replace(/[:.]/g, '-') + '.json';
     hs.fs.write(stamped, json);
     hs.fs.write(latest, json);
+    // Keep the 20 most recent timestamped saves.
+    const old = (hs.fs.list(dir) || []).filter(n => /^arrangement-\d/.test(n)).sort();
+    for (const n of old.slice(0, Math.max(0, old.length - 20))) hs.fs.deletePath(dir + '/' + n);
     return 'saved ' + data.windows.length + ' windows to ' + stamped;
+  }
+
+  function load(path) {
+    const text = hs.fs.read(path || latest);
+    if (text == null) throw new Error('no saved arrangement at ' + (path || latest));
+    return JSON.parse(text);
   }
 
   function setFrame(win, fr) {
@@ -42,13 +51,15 @@
   // Restore by window ID (stable while the app runs), else by app + exact title.
   // Frames are set twice, 0.4 s apart, for apps that resize in steps.
   function restore(path) {
-    const data = JSON.parse(hs.fs.read(path || latest));
+    const data = load(path);
     const current = hs.window.allWindows();
     const used = new Set();
     const pairs = [];
     let missing = 0;
+    const bid = c => (c.application ? c.application.bundleID : null);
     for (const s of data.windows) {
-      let w = current.find(c => c.id === s.id && !used.has(c.id));
+      // Window IDs can be reused after an app restarts: the ID only counts with the same app.
+      let w = current.find(c => c.id === s.id && !used.has(c.id) && bid(c) === s.bundleID);
       if (!w) w = current.find(c => !used.has(c.id) && c.application && c.application.bundleID === s.bundleID && c.title === s.title);
       if (!w || !s.frame) { missing++; continue; }
       used.add(w.id);
@@ -67,7 +78,7 @@
 
   // Compare the current arrangement with a save: list windows more than 2 pt off.
   function diff(path) {
-    const data = JSON.parse(hs.fs.read(path || latest));
+    const data = load(path);
     const off = [];
     for (const s of data.windows) {
       const w = hs.window.forID(s.id);

@@ -1,8 +1,8 @@
 # windOh: Hammerspoon 2 API inventory
 
 Checked on the Mac on **2026-12-20**: **macOS 27.3 (build 26C62)**, **Hammerspoon 2 2.0.0-rc.1**
-(`net.tenshu.Hammerspoon-2`), three displays (4K external 3840×2160, Built-in Retina 1800×1169 at 120 Hz,
-1080p external 1920×1080). Started from a draft checked against the rc.1 source; every row below was either
+(`net.tenshu.Hammerspoon-2`), three displays (a 4K external, the built-in Retina display at 120 Hz,
+a 1080p external). Started from a draft checked against the rc.1 source; every row below was either
 run on this Mac (**run**) or read from the app's bundled `hammerspoon.d.ts` (**typed**).
 
 Legend: ✅ present · 🟡 present, with a caveat · 🔨 not built in, windOh builds it · ❌ missing
@@ -35,10 +35,10 @@ owner: clicking **Undo** on a notification (Notification Center can't be driven 
 | Menu bar menu | `hs.menubar.create()`; `HSImage.fromSymbol()` for an SF Symbol icon | ✅ | run (exists) |
 | Search picker | `hs.chooser.create()` | ✅ | run (exists) |
 | Global hotkeys | `hs.hotkey.bind()` | ✅ | run (exists) |
-| Keyboard mode | `hs.hotkey.createModal()` | ✅ | run (exists) |
+| Keyboard mode | `hs.hotkey.createModal()`; or a modify tap `hs.eventtap.addWatcher([eventTypes.keyDown], fn)` + `.start()` that consumes keys while the overlay is up | ✅ | run (exists) / typed |
 | Overlays (palette, grid, cheat sheet, outlines) | `hs.canvas.create(rect)` + `appendElements`, `level()`, `show()`, `destroy()`, `mouseCallback`; or `hs.ui.window()` with stacks, text, buttons | ✅ | run: canvas created and shown |
 | Hover move/resize | `hs.eventtap.addWatcher([eventTypes.mouseMoved, leftMouseDragged, flagsChanged], fn, true)` **then `.start()`**; `currentModifiers()`, `mouseLocation()` | 🟡 watcher is cheap; per-event window lookup is not | run |
-| Settings window | `hs.ui.window(rect)` with `.webview()` | ✅ | run (exists) |
+| Settings window | `hs.ui.webview()` creates a `UIWebView`; `hs.ui.window(rect).webview(element)` embeds it (macOS 26+) | ✅ | run (`hs.ui.window`) / typed |
 | Prompts and toasts | `hs.ui.textPrompt()`, `hs.ui.dialog()`, `hs.ui.alert()` | ✅ | run (exists) |
 | Notification with Undo | `hs.notify.create({title, body, actions: [{identifier: "undo", title: "Undo"}], callback})` then `.send()` | 🟡 permission granted; the Undo click is not confirmed yet (needs the owner) | run (send) |
 | `hammerspoon2://` links | `hs.urlevent.bind("windoh", (name, params, pid, url) => …)` | ✅ params decoded (`Test%20One` → `Test One`) | run |
@@ -74,8 +74,8 @@ writes to the display's refresh rate.
 |---|---|---|
 | 1080p onto 4K (3→2) / back | 1 / 1 | 419 / 400 ms |
 | Built-in onto 4K (3→2) / back | 1 / 1 | 385 / 522 ms |
-| 1080p onto Built-in (3→2) / back | 1 / 1 | 355 / 371 ms |
-| 1080p + Built-in onto 4K (3→1) / back | 2 (one per call) / 1 | 350, 715 / 495 ms |
+| 1080p onto built-in (3→2) / back | 1 / 1 | 355 / 371 ms |
+| 1080p + built-in onto 4K (3→1) / back | 2 (one per call) / 1 | 350, 715 / 495 ms |
 
 Real cables send more events than mirroring, so the 2.5 s settle time from the brief stays.
 
@@ -86,8 +86,8 @@ Real cables send more events than mirroring, so the 2.5 s settle time from the b
 2. `hs.permissions.checkNotifications()` returns **false for a few seconds after launch** even when
    granted. Call `requestNotifications()` (resolves `true` at once, no prompt, when already granted).
 3. Granting Input Monitoring takes effect only after restarting Hammerspoon 2.
-4. rc.1 **crashed on quit** once (AppKit display-cycle exception while closing windows; crash report
-   `Hammerspoon 2-2026-12-20-012034.ips`). After quitting, check the process is gone and relaunch.
+4. rc.1 **crashed on quit** once (AppKit display-cycle exception while closing windows). Prefer
+   `hs.reload()` over quitting; after a quit, check the process is gone and relaunch.
 5. An **unedited** TextEdit document can make TextEdit quit by itself (automatic termination). Test
    windows use saved text files instead.
 6. App names can carry invisible characters: WhatsApp's is `U+200E WhatsApp`. Matching by app name
@@ -102,6 +102,8 @@ Real cables send more events than mirroring, so the 2.5 s settle time from the b
 - **Test safety**: `dev/mirror-test.sh` records the display setup with `displayplacer` (Homebrew)
   and runs a separate 30 s watchdog that restores it even if Hammerspoon dies. Windows are saved and
   restored with `dev/arrangement.js` around every run; this run restored 18/18 windows exactly.
+  The script checks the recording before mirroring, restores displays and windows on any exit, and
+  picks screens from the live list (no hard-coded names).
 
 ## Still open
 

@@ -31,3 +31,13 @@
   computer use). A test notification is waiting for the owner; re-checked in milestone 1.
 
 No screenshots in this iteration: nothing visible was built yet, and the test windows were blank.
+
+### Review fixes (Sonnet end-of-milestone review: pass with fixes)
+- `dev/mirror-test.sh`: checks the display recording before mirroring and aborts if it looks wrong;
+  restores displays and windows and removes its Hammerspoon listener on any exit; no hard-coded
+  display names (screens come from the live list, every pair is tested, then all onto one).
+  Re-run: 4 combinations, 15/15 windows restored, display setup identical.
+- `dev/arrangement.js`: a window ID only matches with the same app; clear error when no save
+  exists; keeps the 20 most recent saves.
+- `docs/api-inventory.md`: correct web view call (`hs.ui.webview()` embedded with
+  `window.webview(el)`), key tap option for keyboard mode, display models made generic.
