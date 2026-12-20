@@ -318,3 +318,29 @@ No screenshots in this iteration: nothing visible was built yet, and the test wi
 - Hotkeys and the menu bar item follow hand edits merged in by a save from the window.
 - A layout that an "Apply layout" action uses can't be deleted; the delete confirmation resets
   when you pick another layout.
+
+## After v0.5: housekeeping (2026-12-20)
+
+**The reference app's name taken out of the repo**
+- At the owner's request, the name no longer appears in any file, commit message, PR, release
+  or the repo description. The rule naming it now lives only in an untracked `CLAUDE.local.md`,
+  and in the owner's global Claude rules for all projects: check with
+  `git grep -i` before every commit or release.
+- The public history was rewritten with git-filter-repo to remove the two old mentions (in the
+  commit that added the brief, and in the milestone 4 log), then `main` and the tags v0.1–v0.4
+  were force-pushed. The rewritten files changed only on those lines; releases still sit on
+  their tags. A full backup of the old history was kept locally until this is settled.
+- GitHub keeps read-only copies of pull requests #1–#5, which still reach the old commits. A
+  request to GitHub Support asks them to remove those; waiting for their answer (they may
+  decline, as it isn't sensitive data).
+
+**Hammerspoon 2 bug reported**
+- The menu bar icon redraw loop found during milestone 4 (100% CPU, and 18 GB of memory four
+  minutes after launch, after the displays woke) is reported upstream as
+  [Hammerspoon/Hammerspoon2#653](https://github.com/Hammerspoon/Hammerspoon2/issues/653), with
+  the full `sample` output in a linked gist. It has no personal details in it.
+- The workaround stays on: Hammerspoon 2 shows in the Dock only. Once the bug is fixed, run
+  `defaults write net.tenshu.Hammerspoon-2 dockMenuBehaviour both` and restart it.
+
+**Still to try in normal use**
+- Undo on an "arranged" notification, and holding real keys down in keyboard mode.
