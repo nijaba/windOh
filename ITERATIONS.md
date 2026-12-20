@@ -367,3 +367,8 @@ none of the open pages. Each profile went to its own place:
   neighbour by up to 35 points.
 
 No screenshots: every window on screen was the owner's, so none go in the repo.
+
+**After the release (same day)**
+- Installed v0.5.1 as the owner's stable build.
+- `dev/hs-switch.sh dev` had saved a config with the command-line hook still on as "stable",
+  because the "ipc" switch ran first. It now leaves that line out; the owner's config was fixed.

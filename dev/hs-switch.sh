@@ -15,7 +15,8 @@ restart() {
 }
 case "$1" in
   dev)
-    grep -q "windOh DEV" "$CFG" || cp "$CFG" "$DEV/stable-init.js"
+    # Save the stable config without the ipc line an earlier "ipc" switch may have added.
+    grep -q "windOh DEV" "$CFG" || grep -v '^hs\.ipc\.start()$' "$CFG" > "$DEV/stable-init.js"
     head -21 "$DEV/stable-init.js" > "$CFG"
     cat >> "$CFG" <<EOT
 
