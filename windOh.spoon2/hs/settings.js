@@ -204,7 +204,7 @@ class SettingsWindow {
       case 'openFile': hs.urlevent.openURL(hs.fs.urlFromPath(this.store.path)); return { ok: true };
       case 'revealFile': hs.urlevent.openURL(hs.fs.urlFromPath(this.store.path.replace(/\/[^/]*$/, ''))); return { ok: true };
       case 'close': hs.timer.doAfter(0, () => this.close()); return { ok: true };
-      case 'applyLayout': return done(sp.engine.apply(String(b.name)));
+      case 'applyLayout': return done(sp.engine.apply(String(b.name), { focus: false }));
       case 'updateLayout': return done(sp.engine.updateLayout(String(b.name), b.mode === 'merge' ? 'merge' : 'replace'));
       case 'saveLayout': {
         const name = String(b.name || '').trim();

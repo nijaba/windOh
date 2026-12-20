@@ -62,10 +62,12 @@ function frameOf(id) {
   return w ? plainRect(w.frame) : null;
 }
 
-// Apply moves [{id, frame}] given front to back. opts: {delay, raise, after(seconds, fn)}. Returns the frames from before, for undo.
+// Apply moves [{id, frame}] given front to back. opts: {delay, raise, focus, after(seconds, fn)}. Returns the frames from before, for undo.
 // Frames are set twice (again after `delay` seconds) for apps that resize in steps or change
-// screens. Windows already in place are left alone. Stacking: raised back to front so the
-// first window ends on top, unless opts.raise === false.
+// screens. Windows already in place are left alone. Stacking: raised back to front, unless
+// opts.raise === false; then the first window is focused, since macOS keeps the active app's
+// windows above windows that were only raised. opts.focus: false never focuses, 'moved' only
+// when a window actually moved.
 function applyMoves(moves, opts) {
   const o = opts || {};
   const tol = o.exact ? 0.25 : 1;   // keyboard mode's 1 pt moves need exact
@@ -85,6 +87,13 @@ function applyMoves(moves, opts) {
     for (let i = moves.length - 1; i >= 0; i--) {
       const w = hs.window.forID(moves[i].id);
       if (w) try { w.raise(); } catch (e) {}
+    }
+    const focus = o.focus === undefined ? true : o.focus === 'moved' ? todo.length > 0 : !!o.focus;
+    for (const m of focus ? moves : []) {
+      const w = hs.window.forID(m.id);
+      if (!w) continue;
+      try { w.focus(); } catch (e) {}
+      break;
     }
   }
   // Remember the newest target per window: a later move cancels this move's second set.

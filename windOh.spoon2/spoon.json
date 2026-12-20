@@ -1,6 +1,6 @@
 {
   "name": "windOh",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "author": "nijaba",
   "description": "Window layouts that follow your displays, grid actions, keyboard mode, hover move/resize and a settings window.",
   "homepage": "https://github.com/nijaba/windOh",

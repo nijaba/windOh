@@ -61,7 +61,7 @@ class Engine {
   renameLayout(from, to) { return !this.stopped && this.store.edit(c => C.renameLayout(c, from, to)); }
   deleteLayout(name) { return !this.stopped && this.store.edit(c => C.deleteLayout(c, name)); }
 
-  // Apply a layout (object or name). opts: {label, notify, onlyMoved, raise}
+  // Apply a layout (object or name). opts: {label, notify, onlyMoved, raise, focus (see sys.applyMoves)}
   // Returns {moved, undoId} or null.
   apply(layoutOrName, opts) {
     if (this.stopped) return null;
@@ -75,7 +75,7 @@ class Engine {
     // An empty layout must not hide every app.
     const hidden = layout.hideOthers && layout.windows.length ? sys.hideOthers(L.layoutApps(layout), appKey) : [];
     const plan = L.planLayout(layout, sys.windows(), sys.screens(), sys.mainUuid());
-    const before = sys.applyMoves(plan.moves, this.moveOpts({ raise: o.raise }));
+    const before = sys.applyMoves(plan.moves, this.moveOpts({ raise: o.raise, focus: o.focus }));
     const undoId = this.pushUndo(label, before, hidden);
 
     if (layout.launchApps && plan.missingApps.length) this.launchAndFinish(layout, plan.missingApps, label, undoId, seq);
@@ -251,7 +251,7 @@ class Engine {
     if (changed) {
       const n = sys.screens().length;
       const choice = chooseAuto(this.store.config, this.store.state.last, key, n);
-      if (choice) this.apply(choice.layout, { label: choice.kind === 'last' ? LAST_NAME : choice.layout.name, notify, raise: choice.kind !== 'last' });
+      if (choice) this.apply(choice.layout, { label: choice.kind === 'last' ? LAST_NAME : choice.layout.name, notify, raise: choice.kind !== 'last', focus: 'moved' });
     } else {
       this.restoreLast({ quiet: true, notify });
     }

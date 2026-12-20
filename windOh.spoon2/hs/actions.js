@@ -73,7 +73,7 @@ class Actions {
       } else if (step.type === 'fullscreen') {
         flush(); try { win.toggleFullscreen(); } catch (e) {} frame = null;
       } else if (step.type === 'layout') {
-        flush(); this.engine.apply(step.layout); frame = sys.frameOf(id);
+        flush(); this.engine.apply(step.layout, { focus: false }); frame = sys.frameOf(id);
       }
     }
     if (frame) flush();
