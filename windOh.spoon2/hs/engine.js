@@ -26,6 +26,7 @@ class Engine {
     this.snapshotTimer = null;
     this.stopped = false;
     this.applySeq = 0;            // a new apply cancels the launch polling of an older one
+    this.busyUntil = 0;           // app rules wait while a layout places windows
   }
 
   opt(name) { return this.store.config.options[name]; }
@@ -70,6 +71,7 @@ class Engine {
     const label = o.label || layout.name;
 
     const seq = ++this.applySeq;
+    this.busyUntil = Math.max(this.busyUntil, this.now() + 1500);
     // An empty layout must not hide every app.
     const hidden = layout.hideOthers && layout.windows.length ? sys.hideOthers(L.layoutApps(layout), appKey) : [];
     const plan = L.planLayout(layout, sys.windows(), sys.screens(), sys.mainUuid());
@@ -92,6 +94,7 @@ class Engine {
     const ids = apps.map(a => a.bundleID).filter(Boolean);
     if (!ids.length) return;
     for (const id of ids) sys.launch(id);
+    this.busyUntil = this.now() + this.opt('launchTimeoutSeconds') * 1000 + 1500;
     const wanted = layout.windows.filter(w => ids.includes(w.bundleID)).length;
     const deadline = this.now() + this.opt('launchTimeoutSeconds') * 1000;
     const placed = new Set();
@@ -111,6 +114,8 @@ class Engine {
     };
     this.after(1, tick);
   }
+
+  busy() { return this.now() < this.busyUntil; }
 
   // ---- undo -----------------------------------------------------------------------------
 

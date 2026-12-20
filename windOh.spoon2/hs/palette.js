@@ -1,6 +1,7 @@
 // hs/palette.js: the hotkey palette, shown next to the active window (⌃⌥⌘P).
 // Press an action's key or click it; drag across the grid to place the window on those cells;
-// Esc or a click outside the list closes it.
+// Esc, a click outside it, another window coming to the front, or 20 s idle close it.
+// While it is open, its keys (without modifiers) go to the palette, not to apps.
 'use strict';
 
 const A = require('../core/actions.js');
@@ -51,11 +52,13 @@ class Palette {
   }
 
   open() {
+    this.close();                                  // never two palettes, never a stray modal
     const id = sys.focusedId();
     if (id == null) { this.spoon.ui.alert('No window to act on'); return; }
     const win = hs.window.forID(id);
     this.winId = id;
     const frame = sys.frameOf(id);
+    if (!frame) { this.spoon.ui.alert('No window to act on'); return; }
     const screens = sys.screens();
     const scr = G.screenForFrame(frame, screens) || screens[0];
     const area = scr.frame;
@@ -144,9 +147,28 @@ class Palette {
     }
     this.modal.bind([], 'escape', () => this.close());
     this.modal.enter();
+
+    // Close on a click outside, when another window comes to the front, or after 20 s idle.
+    try {
+      const T = hs.eventtap.eventTypes;
+      this.clickTap = hs.eventtap.addWatcher([T.leftMouseDown, T.rightMouseDown], () => {
+        const p = hs.eventtap.mouseLocation();
+        const f = this.canvas && this.canvas.frame();
+        if (f && !(p.x >= f.x && p.x < f.x + f.w && p.y >= f.y && p.y < f.y + f.h)) hs.timer.doAfter(0, () => this.close());
+        return false;
+      }, true);
+      if (this.clickTap) this.clickTap.start();
+    } catch (e) { this.clickTap = null; }
+    this.opened = Date.now();
+    this.watch = hs.timer.doEvery(0.3, () => {
+      if (!this.canvas) return;
+      if (sys.focusedId() !== this.winId || Date.now() - this.opened > 20000) this.close();
+    });
   }
 
   close() {
+    if (this.watch) { try { this.watch.stop(); } catch (e) {} this.watch = null; }
+    if (this.clickTap) { try { hs.eventtap.removeWatcher(this.clickTap); } catch (e) {} this.clickTap = null; }
     if (this.modal) { try { this.modal.exit(); this.modal.destroy(); } catch (e) {} this.modal = null; }
     if (this.canvas) { try { this.canvas.destroy(0.08); } catch (e) {} this.canvas = null; }
     this.drag = null;
@@ -183,6 +205,7 @@ class Palette {
       return;
     }
     const cell = this.cellAt(x, y);
+    this.opened = Date.now();
     if (msg === 'mouseDown' && cell) { this.drag = { from: cell, to: cell }; this.highlight(cell, cell); }
     else if (msg === 'mouseMove' && this.drag && cell) { this.drag.to = cell; this.highlight(this.drag.from, cell); }
     else if (msg === 'mouseUp' && this.drag) {

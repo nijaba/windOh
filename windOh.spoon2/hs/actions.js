@@ -11,7 +11,6 @@ class Actions {
   constructor(spoon) {
     this.spoon = spoon;
     this.cursor = new A.ChainCursor();
-    this.originals = new Map();     // window id -> frame before windOh first moved it (for Revert)
     this.hotkeys = [];
     this.filter = null;
     this.stopped = false;
@@ -19,6 +18,7 @@ class Actions {
   }
 
   get engine() { return this.spoon.engine; }
+  get originals() { return sys.originals; }
   get list() { return this.spoon.store.config.actions || []; }
 
   find(name) { return A.findAction(this.list, name); }
@@ -32,24 +32,25 @@ class Actions {
     if (a.type === 'folder' && !a.chain) { this.spoon.ui.showPicker({ folder: a }); return true; }
     const id = winId != null ? winId : sys.focusedId();
     if (id == null) { this.spoon.ui.alert('No window to act on'); return false; }
-    if (a.type === 'chain' || a.type === 'folder') return this.runChain(a, id);
+    if (a.type === 'chain' || a.type === 'folder') return this.runChain(a, id, 0);
     return this.runSteps([a], id, a.name);
   }
 
-  runChain(chain, id) {
+  runChain(chain, id, depth) {
+    if (depth > 8) return false;                  // a chain inside itself (also refused when the file loads)
     const steps = A.chainSteps(chain, this.list);
     if (!steps.length) return false;
     const mode = A.chainMode(chain);
     if (mode === 'loop' || mode === 'loopPerWindow') {
       const i = this.cursor.next(chain.name, id, mode, steps.length);
-      return this.runSteps([steps[i]], id, chain.name + ': ' + (steps[i].name || 'step ' + (i + 1)));
+      return this.runSteps([steps[i]], id, chain.name + ': ' + (steps[i].name || 'step ' + (i + 1)), depth);
     }
-    return this.runSteps(steps, id, chain.name);
+    return this.runSteps(steps, id, chain.name, depth);
   }
 
   // Geometric steps are worked out one after another from the window's frame and applied once,
   // so a "run all" chain doesn't flicker. Other steps apply what's pending first.
-  runSteps(steps, id, label) {
+  runSteps(steps, id, label, depth) {
     const win = hs.window.forID(id);
     if (!win) return false;
     const start = sys.frameOf(id);
@@ -60,12 +61,13 @@ class Actions {
     };
     for (const step of steps) {
       if (GEOMETRIC.has(step.type)) {
+        if (!frame) continue;                     // full screen: nothing to place
         const screens = sys.screens();
         const cur = G.screenForFrame(frame, screens);
         const next = A.frameFor(step, { frame, screens, screen: Math.max(0, screens.indexOf(cur)) });
         if (next) frame = next;
       } else if (step.type === 'chain' || step.type === 'folder') {
-        flush(); this.runChain(step, id); frame = sys.frameOf(id);
+        flush(); this.runChain(step, id, (depth || 0) + 1); frame = sys.frameOf(id);
       } else if (step.type === 'revert') {
         flush(); this.revert(id); frame = sys.frameOf(id);
       } else if (step.type === 'fullscreen') {
@@ -80,16 +82,19 @@ class Actions {
 
   move(id, frame, label) {
     const before = sys.applyMoves([{ id, frame }], this.engine.moveOpts({ raise: false }));
-    for (const b of before) if (!this.originals.has(b.id)) this.originals.set(b.id, b.frame);
     this.engine.pushUndo(label, before);
-    if (this.originals.size > 200) this.originals.delete(this.originals.keys().next().value);
   }
 
   revert(id) {
-    const f = this.originals.get(id);
-    if (!f) return false;
-    this.originals.delete(id);
+    const saved = sys.originals.get(id);
+    if (!saved) return false;
+    sys.originals.delete(id);
+    // The display it was on may be gone: keep it on a connected screen.
+    const screens = sys.screens();
+    const scr = G.screenForFrame(saved, screens) || screens[0];
+    const f = G.clamp(saved, scr.frame);
     const before = sys.applyMoves([{ id, frame: f }], this.engine.moveOpts({ raise: false }));
+    sys.originals.delete(id);
     this.engine.pushUndo('Revert', before);
     return true;
   }
@@ -110,6 +115,7 @@ class Actions {
 
   bindHotkeys() {
     this.unbindHotkeys();
+    if (this.stopped) return;
     for (const { action: a } of A.flatten(this.list)) {
       if (!a.hotkey) continue;
       try {
@@ -128,6 +134,7 @@ class Actions {
     if (this.filter) return;
     this.onCreated = (win) => {
       if (this.stopped || !win) return;
+      if (this.engine.busy()) return;          // a layout is placing (or launching) windows
       const rules = this.spoon.store.config.rules || [];
       if (!rules.length) return;
       let info;

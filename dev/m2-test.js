@@ -64,7 +64,7 @@
     check('Next Display keeps proportions', near(fr(a), R(sa.x + sa.w * 0.25, sa.y + sa.h * 0.25, sa.w * 0.5, sa.h * 0.5), 3), JSON.stringify(fr(a)));
 
     // Revert goes back to before windOh first moved the window.
-    W().actions.originals.delete(a.id);
+    W().actions.originals.delete(a.id); await sleep(0.5);
     const before = R(s.x + 123, s.y + 145, 640, 480);
     await put(a, before); await sleep(0.3);
     run('Left Half', a); await sleep(0.3); run('Center', a); await sleep(0.3); run('Grow', a); await sleep(0.3);

@@ -126,3 +126,26 @@ No screenshots in this iteration: nothing visible was built yet, and the test wi
 - The palette's first draft ran folder sections into the top-level actions below them. Now a
   divider separates them (image above).
 - The owner's 15 windows were restored exactly, and Hammerspoon is back on stable v0.1.
+
+### Review fixes (Sonnet milestone 2 review: pass with fixes, all 10 applied)
+- Palette: opening it closes any open palette first. Before, a second open could leave its
+  bare-key hotkeys active everywhere. It now also closes on a click outside, when another window
+  comes to the front, or after 20 s idle.
+- Chains that contain themselves are refused when the file loads, with a depth limit as a
+  backstop.
+- A chain step after "full screen" no longer crashes.
+- Numbers in actions, including inline chain steps, are validated, and an impossible frame is
+  never set.
+- App rules wait while a layout places or launches windows, and a plain folder can't be a
+  rule's action.
+- Move to the display north, south, east or west picks one that's really beside the current
+  display.
+- Every move counts as a window's newest move, even when the window is already in place, so a
+  stale second set can't fire.
+- Revert remembers frames from any windOh move (layouts too) and keeps the window on a
+  connected display.
+- Action hotkeys aren't rebound after a stop.
+- Shrink never enlarges a small window.
+- 141 unit tests. The on-screen rerun passed 27 of 27 plus 3 new palette checks (no leaked
+  keys, closes on focus change, closes on a click outside). The owner's windows were restored
+  exactly.

@@ -84,8 +84,9 @@ function growFrame(a, f, area, sign) {
     const r = Math.min(x + w, area.x + area.w), b = Math.min(y + h, area.y + area.h);
     x = Math.max(x, area.x); y = Math.max(y, area.y); w = r - x; h = b - y;
   } else {
-    if (w < 100) { if (/left/i.test(e)) x -= 100 - w; else if (e === 'all') x -= (100 - w) / 2; w = 100; }
-    if (h < 60) { if (/^top/.test(e)) y -= 60 - h; else if (e === 'all') y -= (60 - h) / 2; h = 60; }
+    const minW = Math.min(100, f.w), minH = Math.min(60, f.h);   // never enlarges a small window
+    if (w < minW) { if (/left/i.test(e)) x -= minW - w; else if (e === 'all') x -= (minW - w) / 2; w = minW; }
+    if (h < minH) { if (/^top/.test(e)) y -= minH - h; else if (e === 'all') y -= (minH - h) / 2; h = minH; }
   }
   return { x, y, w, h };
 }
@@ -106,7 +107,14 @@ function targetScreen(a, screens, from) {
   const c = G.center(screens[from].frame);
   const axis = (dir === 'east' || dir === 'west') ? 'x' : 'y';
   const sgn = (dir === 'east' || dir === 'south') ? 1 : -1;
-  const ahead = screens.map((s, i) => ({ i, d: sgn * (G.center(s.frame)[axis] - c[axis]) })).filter(o => o.i !== from && o.d > 0).sort((p, q) => p.d - q.d);
+  // Prefer displays that overlap this one on the other axis (really beside it).
+  const src = screens[from].frame;
+  const overlaps = s => axis === 'x'
+    ? Math.min(src.y + src.h, s.frame.y + s.frame.h) > Math.max(src.y, s.frame.y)
+    : Math.min(src.x + src.w, s.frame.x + s.frame.w) > Math.max(src.x, s.frame.x);
+  const all = screens.map((s, i) => ({ i, d: sgn * (G.center(s.frame)[axis] - c[axis]), o: overlaps(s) })).filter(o => o.i !== from && o.d > 0);
+  const near = all.filter(o => o.o).length ? all.filter(o => o.o) : all;
+  const ahead = near.sort((p, q) => p.d - q.d);
   if (ahead.length) return ahead[0].i;
   if (!loop) return null;
   // Wrap around: the farthest display the other way.
@@ -150,6 +158,7 @@ function frameFor(a, ctx) {
     }
     default: return null;
   }
+  if (!r || ![r.x, r.y, r.w, r.h].every(Number.isFinite) || r.w <= 0 || r.h <= 0) return null;
   return G.clamp(G.round(r), onto);
 }
 
@@ -269,11 +278,48 @@ function actionsProblem(actions) {
     if (a.type === 'folder' && !Array.isArray(a.actions)) return 'folder "' + where + '" needs an "actions" list';
     if (a.type === 'chain' && !Array.isArray(a.steps)) return 'chain "' + where + '" needs a "steps" list';
     if (a.hotkey != null && !(Array.isArray(a.hotkey) && Array.isArray(a.hotkey[0]) && a.hotkey.length === 2)) return 'action "' + where + '": "hotkey" must look like [["ctrl","alt","cmd"], "k"]';
+    const np = numbersProblem(a);
+    if (np) return 'action "' + where + '": ' + np;
     if (a.type === 'chain') for (const s of a.steps) {
-      if (s && s.ref && !names.has(s.ref) && !findAction(actions, s.ref)) return 'chain "' + where + '" uses a missing action "' + s.ref + '"';
-      if (s && !s.ref && s.type && !TYPES.includes(s.type)) return 'chain "' + where + '": unknown step type "' + s.type + '"';
+      if (!s || typeof s !== 'object') return 'chain "' + where + '" has an empty step';
+      if (s.ref && !findAction(actions, s.ref)) return 'chain "' + where + '" uses a missing action "' + s.ref + '"';
+      if (!s.ref && !TYPES.includes(s.type)) return 'chain "' + where + '": unknown step type "' + s.type + '"';
+      const sp = !s.ref && numbersProblem(s);
+      if (sp) return 'chain "' + where + '", step "' + (s.name || s.type) + '": ' + sp;
     }
   }
+  const cycle = findCycle(actions);
+  if (cycle) return 'chain "' + cycle + '" contains itself';
+  return null;
+}
+
+const NUMBER_FIELDS = { grid: ['cols', 'rows', 'x', 'y', 'w', 'h'], move: ['dx', 'dy'], resize: ['w', 'h'], grow: ['amount'], shrink: ['amount'] };
+
+function numbersProblem(a) {
+  for (const k of NUMBER_FIELDS[a.type] || []) {
+    if (a[k] !== undefined && !(typeof a[k] === 'number' && Number.isFinite(a[k]))) return '"' + k + '" must be a number';
+    if (a[k] !== undefined && a[k] < 0 && a.type !== 'move') return '"' + k + '" can\'t be negative';
+  }
+  if (a.type === 'grid' && (a.x >= a.cols || a.y >= a.rows)) return 'x and y must be inside the grid';
+  return null;
+}
+
+// A chain (or chained folder) that reaches itself through steps or refs. Returns its name or null.
+function findCycle(actions) {
+  const children = a => {
+    const raw = a.type === 'folder' ? (a.actions || []) : a.type === 'chain' ? (a.steps || []) : [];
+    return raw.map(s => (s && s.ref ? findAction(actions, s.ref) : s)).filter(Boolean);
+  };
+  const state = new Map();     // 1 = on the path, 2 = done
+  const visit = a => {
+    if (state.get(a) === 1) return a.name || '(unnamed)';
+    if (state.get(a) === 2) return null;
+    state.set(a, 1);
+    for (const c of children(a)) { const hit = visit(c); if (hit) return hit; }
+    state.set(a, 2);
+    return null;
+  };
+  for (const { action } of flatten(actions)) { const hit = visit(action); if (hit) return hit; }
   return null;
 }
 
@@ -296,7 +342,9 @@ function rulesProblem(rules, actions) {
   for (let i = 0; i < rules.length; i++) {
     const r = rules[i];
     if (!r || typeof r !== 'object' || !r.app || !r.action) return 'rule #' + (i + 1) + ' needs "app" and "action"';
-    if (!findAction(actions, r.action)) return 'rule #' + (i + 1) + ' uses a missing action "' + r.action + '"';
+    const a = findAction(actions, r.action);
+    if (!a) return 'rule #' + (i + 1) + ' uses a missing action "' + r.action + '"';
+    if (a.type === 'folder' && !a.chain) return 'rule #' + (i + 1) + ': "' + r.action + '" is a folder; pick an action';
   }
   return null;
 }
