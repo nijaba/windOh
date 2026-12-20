@@ -30,6 +30,7 @@ function windows() {
     try {
       if (!w.isStandard || w.isMinimized || w.isFullscreen) continue;
       const d = describe(w);
+      if (d.title === 'windOh Settings' && /Hammerspoon/.test(d.app || '')) continue;   // our own window
       if (d.frame) out.push(d);
     } catch (e) { /* window closed while we looked */ }
   }

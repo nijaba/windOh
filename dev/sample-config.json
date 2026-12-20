@@ -1,0 +1,359 @@
+{
+  "version": 1,
+  "options": {
+    "autoApply": true,
+    "applyOnWake": true,
+    "notifyOnAutoApply": true,
+    "settleSeconds": 2.5,
+    "quietAfterChangeSeconds": 15,
+    "snapshotEverySeconds": 20,
+    "undoDepth": 10,
+    "secondSetDelay": 0.4,
+    "launchTimeoutSeconds": 10,
+    "menuBar": true,
+    "defaultActionsAdded": true,
+    "palettePosition": "window"
+  },
+  "layouts": [
+    {
+      "name": "Desk",
+      "match": "app",
+      "scale": true,
+      "launchApps": true,
+      "hideOthers": false,
+      "displays": [
+        {
+          "uuid": "A",
+          "name": "Studio Display"
+        },
+        {
+          "uuid": "B",
+          "name": "Built-in Retina Display"
+        }
+      ],
+      "windows": [
+        {
+          "bundleID": "com.apple.Safari",
+          "app": "Safari",
+          "title": "",
+          "display": 0,
+          "frac": {
+            "x": 0,
+            "y": 0,
+            "w": 0.5,
+            "h": 1
+          }
+        },
+        {
+          "bundleID": "com.apple.Terminal",
+          "app": "Terminal",
+          "title": "",
+          "display": 0,
+          "frac": {
+            "x": 0.5,
+            "y": 0,
+            "w": 0.5,
+            "h": 1
+          }
+        },
+        {
+          "bundleID": "com.apple.Notes",
+          "app": "Notes",
+          "title": "",
+          "display": 1,
+          "frac": {
+            "x": 0,
+            "y": 0,
+            "w": 1,
+            "h": 1
+          }
+        }
+      ],
+      "savedAt": "2026-12-18T10:00:00Z"
+    },
+    {
+      "name": "Laptop only",
+      "match": "order",
+      "scale": true,
+      "launchApps": false,
+      "hideOthers": true,
+      "displays": [
+        {
+          "uuid": "B",
+          "name": "Built-in Retina Display"
+        }
+      ],
+      "windows": [
+        {
+          "bundleID": "com.apple.Safari",
+          "app": "Safari",
+          "title": "",
+          "display": 0,
+          "frac": {
+            "x": 0,
+            "y": 0,
+            "w": 1,
+            "h": 1
+          }
+        }
+      ],
+      "savedAt": "2026-12-19T10:00:00Z"
+    }
+  ],
+  "auto": {
+    "sets": {
+      "A,B": "Desk",
+      "C,D": "Desk"
+    },
+    "counts": {
+      "1": "Laptop only"
+    }
+  },
+  "actions": [
+    {
+      "name": "Fill Screen",
+      "type": "grid",
+      "cols": 1,
+      "rows": 1,
+      "x": 0,
+      "y": 0,
+      "w": 1,
+      "h": 1,
+      "paletteKey": "f"
+    },
+    {
+      "name": "Halves",
+      "type": "folder",
+      "actions": [
+        {
+          "name": "Left Half",
+          "type": "grid",
+          "cols": 2,
+          "rows": 1,
+          "x": 0,
+          "y": 0,
+          "w": 1,
+          "h": 1,
+          "paletteKey": "left"
+        },
+        {
+          "name": "Right Half",
+          "type": "grid",
+          "cols": 2,
+          "rows": 1,
+          "x": 1,
+          "y": 0,
+          "w": 1,
+          "h": 1,
+          "paletteKey": "right"
+        },
+        {
+          "name": "Top Half",
+          "type": "grid",
+          "cols": 1,
+          "rows": 2,
+          "x": 0,
+          "y": 0,
+          "w": 1,
+          "h": 1,
+          "paletteKey": "up"
+        },
+        {
+          "name": "Bottom Half",
+          "type": "grid",
+          "cols": 1,
+          "rows": 2,
+          "x": 0,
+          "y": 1,
+          "w": 1,
+          "h": 1,
+          "paletteKey": "down"
+        }
+      ]
+    },
+    {
+      "name": "Quarters",
+      "type": "folder",
+      "actions": [
+        {
+          "name": "Top Left Quarter",
+          "type": "grid",
+          "cols": 2,
+          "rows": 2,
+          "x": 0,
+          "y": 0,
+          "w": 1,
+          "h": 1
+        },
+        {
+          "name": "Top Right Quarter",
+          "type": "grid",
+          "cols": 2,
+          "rows": 2,
+          "x": 1,
+          "y": 0,
+          "w": 1,
+          "h": 1
+        },
+        {
+          "name": "Bottom Left Quarter",
+          "type": "grid",
+          "cols": 2,
+          "rows": 2,
+          "x": 0,
+          "y": 1,
+          "w": 1,
+          "h": 1
+        },
+        {
+          "name": "Bottom Right Quarter",
+          "type": "grid",
+          "cols": 2,
+          "rows": 2,
+          "x": 1,
+          "y": 1,
+          "w": 1,
+          "h": 1
+        }
+      ]
+    },
+    {
+      "name": "Thirds",
+      "type": "chain",
+      "mode": "loopPerWindow",
+      "paletteKey": "t",
+      "steps": [
+        {
+          "name": "Left Third",
+          "type": "grid",
+          "cols": 3,
+          "rows": 1,
+          "x": 0,
+          "y": 0,
+          "w": 1,
+          "h": 1
+        },
+        {
+          "name": "Middle Third",
+          "type": "grid",
+          "cols": 3,
+          "rows": 1,
+          "x": 1,
+          "y": 0,
+          "w": 1,
+          "h": 1
+        },
+        {
+          "name": "Right Third",
+          "type": "grid",
+          "cols": 3,
+          "rows": 1,
+          "x": 2,
+          "y": 0,
+          "w": 1,
+          "h": 1
+        },
+        {
+          "name": "Left Two Thirds",
+          "type": "grid",
+          "cols": 3,
+          "rows": 1,
+          "x": 0,
+          "y": 0,
+          "w": 2,
+          "h": 1
+        },
+        {
+          "name": "Right Two Thirds",
+          "type": "grid",
+          "cols": 3,
+          "rows": 1,
+          "x": 1,
+          "y": 0,
+          "w": 2,
+          "h": 1
+        }
+      ]
+    },
+    {
+      "name": "Center",
+      "type": "center",
+      "mode": "actual",
+      "paletteKey": "c"
+    },
+    {
+      "name": "Center (macOS)",
+      "type": "center",
+      "mode": "macos"
+    },
+    {
+      "name": "Comfortable Size",
+      "type": "resize",
+      "anchor": "center",
+      "centerMode": "macos",
+      "w": 60,
+      "h": 75,
+      "unit": "%"
+    },
+    {
+      "name": "Grow",
+      "type": "grow",
+      "edge": "all",
+      "amount": 80,
+      "unit": "pt",
+      "paletteKey": "="
+    },
+    {
+      "name": "Shrink",
+      "type": "shrink",
+      "edge": "all",
+      "amount": 80,
+      "unit": "pt",
+      "paletteKey": "-"
+    },
+    {
+      "name": "Next Display",
+      "type": "display",
+      "direction": "next",
+      "proportional": true,
+      "loop": true,
+      "paletteKey": "n"
+    },
+    {
+      "name": "Revert",
+      "type": "revert",
+      "paletteKey": "r"
+    }
+  ],
+  "rules": [
+    {
+      "app": "com.apple.Terminal",
+      "title": "",
+      "action": "Right Half",
+      "delay": 0.3
+    },
+    {
+      "app": "Notes",
+      "title": "Quick",
+      "action": "Center",
+      "delay": 0.5,
+      "enabled": false
+    }
+  ],
+  "keyboard": {
+    "hotkeys": {
+      "undo": [
+        [
+          "ctrl",
+          "alt",
+          "cmd"
+        ],
+        "u"
+      ]
+    },
+    "arrows": "halves"
+  },
+  "hover": {
+    "style": "outline"
+  }
+}

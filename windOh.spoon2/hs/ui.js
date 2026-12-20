@@ -218,6 +218,7 @@ class UI {
     items.push({ title: 'Find Action or Layout…', shortcut: shortcut(keys.picker), fn: () => this.showPicker() });
     items.push({ title: '-' });
     items.push({ title: 'Arrange Automatically', checked: !!cfg.options.autoApply, fn: () => this.store.edit(c => { c.options.autoApply = !c.options.autoApply; }) });
+    items.push({ title: 'Settings…', shortcut: shortcut(keys.settings), fn: () => this.spoon.settings.open() });
     items.push({ title: 'Open Settings File', fn: () => hs.urlevent.openURL(hs.fs.urlFromPath(this.store.path)) });
     items.push({ title: 'Stop windOh', shortcut: shortcut(keys.stop), fn: () => this.spoon.stop() });
     return items;

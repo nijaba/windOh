@@ -1,0 +1,195 @@
+// hs/settings.js: the settings window. A web view shows the page from hs/settings-page.js; every
+// change goes through core/settings.js applyEdits, which merges it into the file as it is on disk
+// and refuses when the file has an error or was changed by hand meanwhile.
+'use strict';
+
+const S = require('../core/settings.js');
+const { html } = require('./settings-page.js');
+const { displaySetKey } = require('../core/screens.js');
+const sys = require('./system.js');
+
+const TITLE = 'windOh Settings';
+const SIZE = { w: 840, h: 640 };
+
+class SettingsWindow {
+  constructor(spoon) {
+    this.spoon = spoon;
+    this.win = null;
+    this.wv = null;
+    this.base = null;        // the config the page shows now
+    this.recording = false;  // hotkeys are off while a shortcut is being typed
+    this.pendingRebind = false;
+    this.tab = null;
+  }
+
+  get store() { return this.spoon.store; }
+  isOpen() { return !!this.win; }
+
+  open(tab) {
+    if (this.win) {
+      if (tab && this.wv) { try { this.wv.execJS('window.windOhShowTab(' + JSON.stringify(tab) + ')'); } catch (e) {} }
+      this.win.show();
+      this.focus();
+      return;
+    }
+    this.tab = tab || null;
+    const m = hs.screen.main();
+    const f = m ? m.frame : { x: 0, y: 0, w: 1440, h: 900 };
+    const rect = { x: Math.round(f.x + (f.w - SIZE.w) / 2), y: Math.round(f.y + Math.max(0, (f.h - SIZE.h) / 3)), w: SIZE.w, h: SIZE.h };
+    this.wv = hs.ui.webview()
+      .backForwardGestures(false)
+      .magnificationGestures(false)
+      .linkPreviews(false)
+      .onNavigationDecision(url => url == null || url === 'about:blank' || /^about:/.test(url))
+      .onMessage('windoh', body => this.onMessage(body))
+      .loadHTML(html(S.kit.toString()));
+    this.win = hs.ui.window(rect)
+      .windowTitle(TITLE).titled(true).closable(true).miniaturizable(true).allowResize(true).allowKeyboardFocus(true)
+      .onHide(() => this.closed())
+      .onDestroy(() => this.closed())
+      .webview(this.wv)
+      .show();
+    this.focus();
+  }
+
+  // Bring the window and Hammerspoon to the front so typing goes to it.
+  focus() {
+    hs.timer.doAfter(0.15, () => {
+      try {
+        const w = hs.window.orderedWindows().find(x => x.title === TITLE && x.application && /Hammerspoon/.test(x.application.name));
+        if (w) w.focus();
+      } catch (e) {}
+    });
+  }
+
+  close() {
+    const w = this.win;
+    if (!w) return;
+    this.closed();
+    try { w.destroy(); } catch (e) {}
+  }
+
+  closed() {
+    if (!this.win) return;
+    this.win = null;
+    this.wv = null;
+    this.setRecording(false);
+  }
+
+  // The page's data. Also remembers it as the base for the next edit.
+  data() {
+    const cfg = this.store.config;
+    this.base = JSON.parse(JSON.stringify(cfg));
+    let screens = [];
+    try { screens = sys.screens(); } catch (e) {}
+    let apps = [];
+    try {
+      apps = [...new Set(hs.application.runningApplications().map(a => a.name).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+    } catch (e) {}
+    let version = '';
+    try { version = require('../spoon.json').version; } catch (e) {}
+    const d = S.pageData(cfg, {
+      path: this.store.path, error: this.store.error, screens: screens.map(s => ({ name: s.name, uuid: s.uuid })),
+      setKey: screens.length ? displaySetKey(screens) : '', apps, version,
+    });
+    if (this.tab) { d.tab = this.tab; this.tab = null; }
+    return d;
+  }
+
+  // The file changed on disk (by hand, or by windOh elsewhere): show it as it is now.
+  refresh() {
+    if (!this.wv || this.recording) return;
+    try { this.wv.execJS('window.windOhUpdate && window.windOhUpdate(' + JSON.stringify(this.data()) + ')'); } catch (e) {}
+  }
+
+  onMessage(body) {
+    try {
+      if (!body || typeof body !== 'object') return { ok: false, error: 'bad message' };
+      switch (body.type) {
+        case 'ready': return this.data();
+        case 'edit': return this.edit(body.edits);
+        case 'recording': this.setRecording(!!body.on); return { ok: true };
+        case 'run': return this.run(body);
+        default: return { ok: false, error: 'unknown message "' + body.type + '"' };
+      }
+    } catch (e) {
+      console.log('[windOh] settings: ' + e.message);
+      return { ok: false, error: e.message, data: this.data() };
+    }
+  }
+
+  readDisk() {
+    const p = this.store.path;
+    return hs.fs.exists(p) ? hs.fs.read(p) : null;
+  }
+
+  edit(edits) {
+    const r = S.applyEdits(this.readDisk(), this.base, edits);
+    if (!r.ok) {
+      // The file is newer than the page: take it as it is (an error there makes the page read-only).
+      if (r.reason !== 'invalid') this.store.load(true);
+      return { ok: false, error: r.error, reason: r.reason, data: this.data() };
+    }
+    if (!r.changed.length) return { ok: true, data: this.data() };
+    const before = this.store.config;
+    this.store.config = r.config;
+    if (!this.store.save()) {
+      this.store.config = before;
+      return { ok: false, error: 'could not write the settings file', data: this.data() };
+    }
+    this.applied(r.changed);
+    return { ok: true, data: this.data() };
+  }
+
+  // Changes that need more than the config being read again.
+  applied(changed) {
+    const sp = this.spoon;
+    if (changed.includes('keyboard') || changed.includes('actions')) {
+      if (this.recording) this.pendingRebind = true; else this.rebind();
+    }
+    if (changed.includes('options')) {
+      const o = this.store.config.options;
+      try { if (o.menuBar === false) sp.ui.stopMenu(); else sp.ui.startMenu(); } catch (e) {}
+      try { if (sp.engine && sp.engine.undo) sp.engine.undo.limit = o.undoDepth || 10; } catch (e) {}
+    }
+  }
+
+  rebind() {
+    this.pendingRebind = false;
+    try { this.spoon.bindHotkeysFromConfig(); } catch (e) {}
+    try { this.spoon.actions.bindHotkeys(); } catch (e) {}
+  }
+
+  setRecording(on) {
+    if (on === this.recording) return;
+    this.recording = on;
+    if (on) {
+      try { this.spoon.unbindHotkeys(); } catch (e) {}
+      try { this.spoon.actions.unbindHotkeys(); } catch (e) {}
+    } else {
+      if (this.spoon.running) this.rebind();
+      this.pendingRebind = false;
+    }
+  }
+
+  run(b) {
+    const sp = this.spoon;
+    const done = ok => ({ ok: !!ok, error: ok ? null : (this.store.error ? 'the settings file has an error' : 'it didn\'t work'), data: this.data() });
+    switch (b.what) {
+      case 'openFile': hs.urlevent.openURL(hs.fs.urlFromPath(this.store.path)); return { ok: true };
+      case 'revealFile': hs.urlevent.openURL(hs.fs.urlFromPath(this.store.path.replace(/\/[^/]*$/, ''))); return { ok: true };
+      case 'close': hs.timer.doAfter(0, () => this.close()); return { ok: true };
+      case 'applyLayout': return done(sp.engine.apply(String(b.name)));
+      case 'updateLayout': return done(sp.engine.updateLayout(String(b.name), b.mode === 'merge' ? 'merge' : 'replace'));
+      case 'saveLayout': {
+        const name = String(b.name || '').trim();
+        if (!name) return { ok: false, error: 'the layout needs a name', data: this.data() };
+        if (this.store.config.layouts.some(l => l.name === name)) return { ok: false, error: 'a layout called "' + name + '" exists', data: this.data() };
+        return done(sp.engine.saveLayout(name));
+      }
+      default: return { ok: false, error: 'unknown request "' + b.what + '"' };
+    }
+  }
+}
+
+module.exports = { SettingsWindow, TITLE };

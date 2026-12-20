@@ -4,9 +4,12 @@
 'use strict';
 
 const CSS = `
-:root { color-scheme: light dark; --accent: -apple-system-control-accent; --sep: -apple-system-separator;
-  --label: -apple-system-label; --sub: -apple-system-secondary-label; --faint: -apple-system-tertiary-label;
-  --panel: -apple-system-control-background; --win: -apple-system-window-background; --sel: -apple-system-selected-content-background; }
+:root { color-scheme: light dark; --accent: #0a84ff; --sep: #8884; --label: CanvasText; --sub: GrayText;
+  --panel: Canvas; --win: color-mix(in srgb, Canvas 94%, CanvasText); }
+@supports (color: -apple-system-label) {
+  :root { --accent: -apple-system-control-accent; --sep: -apple-system-separator; --label: -apple-system-label;
+    --sub: -apple-system-secondary-label; --panel: -apple-system-control-background; --win: -apple-system-window-background; }
+}
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
 body { font: 13px -apple-system, system-ui; color: var(--label, CanvasText); background: var(--win, Canvas);
@@ -444,8 +447,10 @@ function pageMain(K, ICONS) {
         check('a-prop', 'Keep the same relative size and place', '', () => a.proportional !== false, field('proportional')),
         check('a-loop', 'Wrap around after the last display', '', () => a.loop !== false, field('loop')));
       case 'layout': return group('Layout', pick('a-layout', 'Apply', '', st.cfg.layouts.map(l => [l.name, l.name]).concat(a.layout ? [] : [['', 'Choose…']]), () => a.layout || '', field('layout')));
-      case 'chain': return group('Chain', pick('a-cmode', 'Each press', '', [['all', 'Runs every step in turn'], ['loop', 'Runs the next step'], ['loopPerWindow', 'Runs the next step for that window']], () => a.mode || 'all', field('mode')),
-        steps(a, save));
+      case 'chain': {
+        const sp = steps(a, save);
+        return [group('Chain', pick('a-cmode', 'Each press', '', [['all', 'Runs every step in turn'], ['loop', 'Runs the next step'], ['loopPerWindow', 'Runs the next step for that window']], () => a.mode || 'all', field('mode')), sp[0]), sp.slice(1)];
+      }
       case 'folder': return group('Folder', pick('a-fchain', 'Shows as', '', [['', 'A submenu of its actions'], ['all', 'One action: runs every action in turn'], ['loop', 'One action: runs the next one on each press'], ['loopPerWindow', 'One action: the next one per window']], () => a.chain || '', field('chain')));
       default: return group('', h('div', { class: 'row muted' }, 'Nothing to set for this kind.'));
     }
@@ -454,12 +459,24 @@ function pageMain(K, ICONS) {
   function steps(a, save) {
     const names = K.flatten(st.cfg.actions).map(x => x.action).filter(x => x !== a && !(x.type === 'folder' && !x.chain)).map(x => [x.name, x.name]);
     const list = a.steps || (a.steps = []);
-    return h('div', { class: 'row top' }, h('label', { class: 'l' }, 'Steps', h('span', { class: 'hint' }, 'Steps written by hand in the file show as "custom".')),
+    if (st.stepOf !== a.name) { st.stepOf = a.name; st.step = null; }
+    const label = s => (s.name ? s.name + ' · ' : '') + (TYPE_NAMES.find(t => t[0] === s.type) || [0, s.type])[1] + (describe(s) ? ' ' + describe(s) : '');
+    const rows = h('div', { class: 'row top' }, h('label', { class: 'l' }, 'Steps', h('span', { class: 'hint' }, 'A step runs another action, or is its own move. Click a step\'s name to change it.')),
       h('div', { class: 'steps' }, list.map((s, i) => h('div', { class: 'step' }, h('span', { class: 'i' }, (i + 1) + '.'),
-        s && s.ref ? selectEl('step-' + i, names, s.ref, v => { s.ref = v; save(); }) : h('span', { class: 'muted' }, 'custom: ' + (s && (s.name || s.type))),
-        h('button', { class: 'b icon', title: 'Up', disabled: i === 0, onclick: () => { list.splice(i - 1, 0, list.splice(i, 1)[0]); save(); } }, '↑'),
-        h('button', { class: 'b icon', title: 'Remove', onclick: () => { list.splice(i, 1); save(); } }, '−'))),
-      h('button', { class: 'b', disabled: !names.length, onclick: () => { list.push({ ref: names[0][0] }); save('Step added'); } }, 'Add step')));
+        s && s.ref ? selectEl('step-' + i, names, s.ref, v => { s.ref = v; save(); })
+          : h('button', { class: 'b' + (st.step === i ? ' primary' : ''), id: nid('step-' + i), onclick: () => { st.step = st.step === i ? null : i; render(); } }, s ? label(s) : '?'),
+        h('button', { class: 'b icon', title: 'Move up', disabled: i === 0, onclick: () => { list.splice(i - 1, 0, list.splice(i, 1)[0]); st.step = null; save(); } }, '↑'),
+        h('button', { class: 'b icon', title: 'Remove', onclick: () => { list.splice(i, 1); st.step = null; save(); } }, '−'))),
+      h('div', { class: 'step' },
+        h('button', { class: 'b', disabled: !names.length, onclick: () => { list.push({ ref: names[0][0] }); save('Step added'); } }, 'Add Action'),
+        h('button', { class: 'b', onclick: () => { list.push(Object.assign({ type: 'grid' }, clone(K.TYPE_DEFAULTS.grid))); st.step = list.length - 1; save('Step added'); } }, 'Add Own Step'))));
+    const s = st.step != null && list[st.step] && !list[st.step].ref ? list[st.step] : null;
+    if (!s) return [rows];
+    const field = k => v => { if (v === undefined || v === null || v === '') delete s[k]; else s[k] = v; save(); };
+    const kinds = TYPE_NAMES.filter(t => !['chain', 'folder'].includes(t[0]));
+    return [rows, h('h2', {}, 'Step ' + (st.step + 1)), h('div', { class: 'group' },
+      h('div', { class: 'row' }, h('label', { class: 'l', for: nid('s-name') }, 'Step name', h('span', { class: 'hint' }, 'Optional; shown in messages.')), textIn('s-name', () => s.name, field('name'))),
+      pick('s-type', 'Kind', '', kinds, () => s.type, v => { list[st.step] = K.retype(s, v); save(); })), typeFields(s, field, save)];
   }
 
   function gridPicker(a, save) {

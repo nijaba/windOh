@@ -13,17 +13,8 @@ const { Actions } = require('./hs/actions.js');
 const { Palette } = require('./hs/palette.js');
 const { KeyboardMode } = require('./hs/keyboard.js');
 const { Hover } = require('./hs/hover.js');
-
-const HYPER = ['ctrl', 'alt', 'cmd'];
-const DEFAULT_HOTKEYS = {
-  picker:  [HYPER, 'l'],
-  palette: [HYPER, 'p'],
-  keyboard:[HYPER, 'space'],
-  undo:    [HYPER, 'z'],
-  save:    [HYPER, 's'],
-  restore: [HYPER, 'r'],
-  stop:    [HYPER, 'escape'],   // emergency stop
-};
+const { SettingsWindow } = require('./hs/settings.js');
+const { DEFAULT_HOTKEYS } = require('./core/settings.js');
 
 const windOh = {
   running: false,
@@ -40,14 +31,18 @@ const windOh = {
     this.options = options || this.options || {};
     this.store = new Store(this.options);
     this.ui = new UI(this);
-    this.store.onError = msg => this.ui.configError(msg);
+    this.settings = new SettingsWindow(this);
+    this.store.onError = msg => { this.ui.configError(msg); if (this.settings) this.settings.refresh(); };
     this.store.load();
     this.engine = new Engine(this.store, this.ui);
     this.actions = new Actions(this);
     this.palette = new Palette(this);
     this.keyboardMode = new KeyboardMode(this);
     this.hover = new Hover(this);
-    this.store.onChange = () => { this.bindHotkeysFromConfig(); this.actions.bindHotkeys(); };
+    this.store.onChange = () => {
+      if (!this.settings.recording) { this.bindHotkeysFromConfig(); this.actions.bindHotkeys(); }
+      this.settings.refresh();
+    };
     this.store.watch();
     this.engine.start();
     this.actions.start();
@@ -64,6 +59,7 @@ const windOh = {
   stop() {
     this.unbindHotkeys();
     try { hs.urlevent.bind('windoh', null); } catch (e) {}
+    if (this.settings) { try { this.settings.close(); } catch (e) {} }
     if (this.palette) { try { this.palette.close(); } catch (e) {} }
     if (this.keyboardMode) { try { this.keyboardMode.exit(); } catch (e) {} }
     if (this.hover) { try { this.hover.stop(); } catch (e) {} }
@@ -98,6 +94,7 @@ const windOh = {
       save: () => this.ui.promptSave(),
       restore: () => this.engine.restoreLast(),
       stop: () => this.stop(),
+      settings: () => this.settings.open(),
     };
     const specs = this.hotkeySpecs();
     for (const [name, fn] of Object.entries(actions)) {
@@ -128,10 +125,12 @@ const windOh = {
   //                      ?action=save&layout=Work   (an existing layout needs &mode=replace|merge)
   //                      ?action=run&name=Left%20Half
   //                      ?action=undo   ?action=restore   ?action=palette   ?action=keyboard
+  //                      ?action=settings[&tab=general|actions|layouts|keyboard|hover|rules]
   handleURL(p) {
     const a = (p.action || '').toLowerCase();
     if (a === 'run' && p.name) return this.actions.run(p.name);
     if (a === 'palette') return this.palette.open();
+    if (a === 'settings') return this.settings.open(p.tab);
     if (a === 'keyboard') return this.keyboardMode.enter();
     if (a === 'apply' && p.layout) return this.engine.apply(p.layout);
     if (a === 'save' && p.layout) {
