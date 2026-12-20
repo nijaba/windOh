@@ -168,3 +168,15 @@ test('empty titles still pair by order', () => {
   const cur = [w(10, 'Code', '', 'c'), w(11, 'Code', '', 'c')];
   assert.deepEqual(ids(matchWindows(saved, cur, 'app')), [[0, 10], [1, 11]]);
 });
+
+test('an empty saved title still takes an empty current title before order', () => {
+  const saved = [w(0, 'Ed', '', 'e'), w(0, 'Ed', 'Zed', 'e')];
+  const cur = [w(10, 'Ed', 'Q', 'e'), w(11, 'Ed', '', 'e')];
+  assert.deepEqual(ids(matchWindows(saved, cur, 'app')), [[0, 11], [1, 10]]);
+});
+
+test('titleTail ignores a last part with no letter or digit', () => {
+  assert.equal(titleTail('a - -'), '');
+  assert.equal(titleTail('a - ...'), '');
+  assert.equal(titleTail('a - 2'), '');   // digits are dropped by looseTitle, so nothing is left to compare
+});

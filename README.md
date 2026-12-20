@@ -13,7 +13,7 @@ settings window).
 Install the Spoon once, from the Hammerspoon 2 Console:
 
 ```js
-hs.spoons.install('windOh', { source: 'nijaba/windOh', ref: 'v0.5' })
+hs.spoons.install('windOh', { source: 'nijaba/windOh', ref: 'v0.5.1' })
 ```
 
 Then load and start it in `~/.config/hammerspoon2/init.js`:

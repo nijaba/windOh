@@ -24,11 +24,11 @@ function looseTitle(t) {
 // The last part of a title, after its final " - " or " — " separator, loosely compared.
 // Browsers end their titles with the profile ("Page - Google Chrome - Work"), many other apps
 // with the document or folder name, so this tells windows apart when the page in front changed.
-// Empty when the title has no separator.
+// Empty when the title has no separator, or when the last part has no letter or digit.
 function titleTail(t) {
   const s = cleanName(t);
   const m = s.match(/^.*\s[-\u2013\u2014]\s(.+)$/);
-  return m ? looseTitle(m[1]) : '';
+  return m && /[\p{L}\p{N}]/u.test(m[1]) ? looseTitle(m[1]) : '';
 }
 
 // Pairs saved windows (by index) with current windows (by id) within one app:
@@ -44,10 +44,11 @@ function matchWithinApp(savedIdx, saved, currents, used, pairs) {
     if (c) { take(i, c); return false; }
     return true;
   });
-  for (const pass of [w => w.title || '', w => looseTitle(w.title), w => titleTail(w.title)]) {
+  const tail = w => titleTail(w.title);
+  for (const pass of [w => w.title || '', w => looseTitle(w.title), tail]) {
     left = left.filter(i => {
       const key = pass(saved[i]);
-      if (!key) return true;
+      if (!key && pass === tail) return true;   // no last part: leave it to the order pass
       const c = currents.find(c => !used.has(c.id) && pass(c) === key);
       if (c) { take(i, c); return false; }
       return true;

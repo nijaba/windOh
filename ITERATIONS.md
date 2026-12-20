@@ -344,3 +344,26 @@ No screenshots in this iteration: nothing visible was built yet, and the test wi
 
 **Still to try in normal use**
 - Undo on an "arranged" notification, and holding real keys down in keyboard mode.
+
+## Iteration 7: Chrome profiles in layouts (v0.5.1, 2026-12-20)
+
+**Why:** the owner asked for the best arrangement of their three screens. Their three Chrome
+windows belong to three different profiles (work, personal, own company). A saved layout
+matched them by full title, which changes with every page, so they fell back to front-to-back
+order and could swap places.
+
+**What changed**
+- Matching has a new pass between "title without case and numbers" and "front-to-back order":
+  the last part of the title, after the final " - " (or en or em dash). Chrome ends its titles
+  with the profile name, many other apps with the document or folder. The last part must hold a
+  letter or a digit.
+- Sonnet's review found that an untitled window no longer matched another untitled window first.
+  That is fixed, with a test.
+- 11 new tests (306 pass).
+
+**Checked on screen:** a 12-window layout on three displays, whose saved Chrome titles matched
+none of the open pages. Each profile went to its own place:
+- Two chat apps have minimum heights a little above a quarter of the display, so in quarters they overlap their
+  neighbour by up to 35 points.
+
+No screenshots: every window on screen was the owner's, so none go in the repo.
