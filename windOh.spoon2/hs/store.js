@@ -42,9 +42,11 @@ class Store {
       return false;
     }
     this.error = null;
+    const upgraded = r.config.upgraded;
+    delete r.config.upgraded;
     this.config = r.config;
     this.warnings = r.warnings;
-    if (!exists) this.save();
+    if (!exists || upgraded) this.save();
     return true;
   }
 

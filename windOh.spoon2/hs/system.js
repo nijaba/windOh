@@ -3,10 +3,14 @@
 
 const G = require('../core/geometry.js');
 
+let moveSeq = 0;
+const latest = new Map();   // window id -> token of its newest move
+const originals = new Map(); // window id -> frame before windOh first moved it (for Revert)
+
 function plainRect(r) { return r ? { x: r.x, y: r.y, w: r.w, h: r.h } : null; }
 
 function screens() {
-  return hs.screen.all().map(s => ({ uuid: s.uuid, name: s.name, frame: plainRect(s.frame) }));
+  return hs.screen.all().map(s => ({ uuid: s.uuid, name: s.name, frame: plainRect(s.frame), full: plainRect(s.fullFrame) }));
 }
 
 function mainUuid() {
@@ -52,8 +56,10 @@ function applyMoves(moves, opts) {
   const before = [];
   const todo = [];
   for (const m of moves) {
+    latest.set(m.id, ++moveSeq);      // the newest move, even if the window is already there
     const cur = frameOf(m.id);
     if (!cur) continue;
+    if (!originals.has(m.id)) originals.set(m.id, cur);
     if (G.nearlyEqual(cur, m.frame, 1)) continue;
     before.push({ id: m.id, frame: cur });
     todo.push(m);
@@ -65,13 +71,17 @@ function applyMoves(moves, opts) {
       if (w) try { w.raise(); } catch (e) {}
     }
   }
+  // Remember the newest target per window: a later move cancels this move's second set.
+  const tokens = todo.map(m => latest.get(m.id));
+  for (const map of [latest, originals]) while (map.size > 500) map.delete(map.keys().next().value);
   if (todo.length && o.delay !== 0) {
     const after = o.after || ((s, fn) => hs.timer.doAfter(s, fn));
     after(o.delay || 0.4, () => {
-      for (const m of todo) {
+      todo.forEach((m, i) => {
+        if (latest.get(m.id) !== tokens[i]) return;          // moved again since
         const cur = frameOf(m.id);
         if (cur && !G.nearlyEqual(cur, m.frame, 1)) setFrame(m.id, m.frame);
-      }
+      });
     });
   }
   return before;
@@ -106,4 +116,9 @@ function unhide(pids) {
   }
 }
 
-module.exports = { plainRect, screens, mainUuid, windows, setFrame, frameOf, applyMoves, bundleRunning, launch, hideOthers, unhide };
+function focusedId() {
+  const w = hs.window.focusedWindow();
+  return w ? w.id : null;
+}
+
+module.exports = { originals, focusedId, plainRect, screens, mainUuid, windows, setFrame, frameOf, applyMoves, bundleRunning, launch, hideOthers, unhide };

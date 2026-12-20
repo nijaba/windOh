@@ -5,14 +5,14 @@ layouts and puts them back when your displays change. Plug in a monitor, wake yo
 undock it, and your windows go where you left them. More features are coming: grid actions,
 a keyboard mode and hover move/resize.
 
-Status: milestone 1 of 5 (layouts that follow your displays).
+Status: milestone 2 of 5 (layouts and actions).
 
 ## Install
 
 Install the Spoon once, from the Hammerspoon 2 Console:
 
 ```js
-hs.spoons.install('windOh', { source: 'nijaba/windOh', ref: 'v0.1' })
+hs.spoons.install('windOh', { source: 'nijaba/windOh', ref: 'v0.2' })
 ```
 
 Then load and start it in `~/.config/hammerspoon2/init.js`:
@@ -32,13 +32,14 @@ All hotkeys use ⌃⌥⌘ (Control, Option, Command) plus a key.
 
 | Keys | Action |
 | --- | --- |
-| ⌃⌥⌘ L | Find layout: pick a layout or action |
+| ⌃⌥⌘ L | Find an action or layout |
+| ⌃⌥⌘ P | Open the palette |
 | ⌃⌥⌘ S | Save layout: save where your windows are now |
 | ⌃⌥⌘ Z | Undo the last arrangement |
 | ⌃⌥⌘ R | Restore last arrangement |
 | ⌃⌥⌘ Esc | Stop windOh |
 
-⌃⌥⌘ P and ⌃⌥⌘ Space are reserved for later milestones.
+⌃⌥⌘ Space is reserved for keyboard mode (milestone 3).
 
 To change a hotkey, add `keyboard.hotkeys` to the settings file. Each entry is
 `[modifiers, key]`; `null` turns a hotkey off. Stop can be moved but not removed.
@@ -50,6 +51,80 @@ To change a hotkey, add `keyboard.hotkeys` to the settings file. Each entry is
 ```
 
 The names are `picker`, `save`, `undo`, `restore`, `stop`, `palette` and `keyboard`.
+
+## Actions
+
+An action moves or resizes the active window. windOh adds a set of starter actions the first
+time it runs: Fill Screen, a Halves folder (left, right, top, bottom), a Quarters folder,
+Thirds (a chain), Center, Center (macOS), Comfortable Size, Grow, Shrink, Next Display and
+Revert. Edit, delete or add your own in the settings file.
+
+- **Palette** (⌃⌥⌘ P): a small panel next to the active window. Each action's key is shown on
+  the left; press it to run the action. Drag across the grid to place the window on those
+  cells. Esc closes it. Set `palettePosition` to `"center"` to open it in the middle of the screen.
+  ![The palette](docs/images/m2-palette.png)
+- **Finder** (⌃⌥⌘ L): type to find an action or a layout, then Return.
+- **Menu**: actions are also in the windOh menu bar menu.
+- **Folders** group actions in the menu and palette. A name that starts with `.` is hidden from
+  menus and the palette but can still be used by chains, links and hotkeys.
+- **Chains** run several steps. `all` runs every step in one go; `loop` runs one step each
+  time you trigger it; `loopPerWindow` does the same but remembers the step for each window.
+  A folder with `"chain": "loop"` behaves as a chain of its actions.
+- **Revert** puts a window back to where it was before windOh first moved it.
+- Each action can have `"hotkey": [["ctrl","alt","cmd"], "k"]` and `"paletteKey": "k"`
+  (a single key; arrow names such as `left` also work).
+
+### Writing actions
+
+Every action has a unique `name` and a `type`:
+
+| Type | Fields |
+| --- | --- |
+| `grid` | `cols`, `rows`, `x`, `y`, `w`, `h`: cells on a grid over the usable area |
+| `move` | `dx`, `dy`, `unit` (`pt` or `%`): move by a distance |
+| `edge` | `edge` (`left`, `right`, `top`, `bottom`, `topLeft`, ...), `centerOnEdge`: go to an edge, keep the size |
+| `center` | `mode` (`macos` or `actual`): macOS puts it a little above the middle |
+| `resize` | `anchor`, `w`, `h`, `unit`, `centerMode`: resize around a fixed point; 0 keeps that size |
+| `grow` | `edge` (or `all`), `amount`, `unit`: grow toward an edge, staying on screen |
+| `shrink` | `edge` (or `all`), `amount`, `unit`: shrink from an edge |
+| `display` | `direction` (`next`, `previous`, `east`, `west`, `north`, `south`), `proportional`, `loop` |
+| `fullscreen` | toggle full screen |
+| `revert` | back to the frame from before windOh first moved the window |
+| `layout` | `layout`: apply a saved layout |
+| `chain` | `mode` (`all`, `loop`, `loopPerWindow`), `steps`: actions or `{"ref": "name"}` |
+| `folder` | `actions`, optional `chain` mode |
+
+A folder:
+
+```json
+{ "name": "Halves", "type": "folder", "actions": [
+  { "name": "Left Half", "type": "grid", "cols": 2, "rows": 1, "x": 0, "y": 0, "paletteKey": "left" },
+  { "name": "Right Half", "type": "grid", "cols": 2, "rows": 1, "x": 1, "y": 0, "paletteKey": "right" }
+] }
+```
+
+A chain that reuses actions by name, one step per press:
+
+```json
+{ "name": "Left, then right", "type": "chain", "mode": "loopPerWindow",
+  "hotkey": [["ctrl", "alt", "cmd"], "h"],
+  "steps": [ { "ref": "Left Half" }, { "ref": "Right Half" } ] }
+```
+
+## App rules
+
+Rules run an action on new windows. They are the `rules` list in the settings file:
+
+```json
+"rules": [
+  { "app": "com.apple.Terminal", "title": "", "action": "Right Half", "delay": 0.3, "enabled": true }
+]
+```
+
+This puts every new Terminal window on the right half. `app` is a bundle ID or an app name
+(any case). `title`, if given, must appear in the window title. `action` is an action name.
+`delay` is seconds to wait after the window appears (default 0.3). `enabled: false` pauses a
+rule. The first matching rule wins.
 
 ## Layouts
 
@@ -83,6 +158,8 @@ characters in names, for example `Work%20Desk`.
 hammerspoon2://windoh?action=apply&layout=Work
 hammerspoon2://windoh?action=save&layout=Work
 hammerspoon2://windoh?action=save&layout=Work&mode=merge
+hammerspoon2://windoh?action=run&name=Left%20Half
+hammerspoon2://windoh?action=palette
 hammerspoon2://windoh?action=undo
 hammerspoon2://windoh?action=restore
 ```
@@ -111,6 +188,8 @@ Layouts, defaults and hotkeys are stored there too. The `options` keys and their
 | `secondSetDelay` | `0.4` | Set window frames again after this many seconds, for apps that resize in steps |
 | `launchTimeoutSeconds` | `10` | How long to wait for launched apps' windows |
 | `menuBar` | `true` | Show the menu bar item |
+| `palettePosition` | `"window"` | Where the palette opens: `"window"` (next to the active window) or `"center"` (middle of its screen) |
+| `defaultActionsAdded` | `true` | Set once the starter actions were added; deleting them all is respected |
 
 ## Development
 

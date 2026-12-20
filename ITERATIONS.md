@@ -80,3 +80,72 @@ No screenshots in this iteration: nothing visible was built yet, and the test wi
   Center can't be driven by computer use).
 - No screenshots: windOh's visible parts in this milestone are the menu bar menu and system
   dialogs, and capturing them would mean capturing the owner's screen.
+
+## Iteration 3: milestone 2, actions (2026-12-20)
+
+![The palette next to a test window](docs/images/m2-palette.png)
+
+**What changed**
+- `core/actions.js` (pure, unit-tested) computes the frame each action produces:
+  - grid
+  - move by points or %
+  - edge or corner, optionally centred along the edge
+  - centre: the macOS position (a third of the free space above) or the actual middle
+  - resize from any of 9 anchors, in points or %, with 0 keeping a dimension
+  - grow and shrink, which stay on screen and never go below 100×60
+  - move to another display: next, previous or a direction, proportional or not, with looping
+
+  The same module holds the action tree, chain stepping (run all, loop, loop per window,
+  nested chains, self-reference guarded), palette key assignment, validation of actions and app
+  rules, and 11 starter actions. Existing settings files get the starter actions once.
+- `hs/actions.js` runs actions on a window. "Run all" chains are worked out in memory and
+  applied once, so there's no flicker. It also handles revert (the frame from before windOh first
+  moved the window), per-action hotkeys and app rules for new windows (`hs.windowfilter`).
+- `hs/palette.js` is the palette, shown next to the active window (left of it when there's
+  room). It has key chips, folder sections and a 6×4 grid you drag across to place the window.
+  Esc closes it. ⌃⌥⌘P opens it.
+- The finder (⌃⌥⌘L) searches actions and layouts. A folder with a hotkey opens a finder with
+  just that folder. The menu bar menu lists actions, with folders as submenus.
+- Links: `action=run&name=…`, `action=palette`.
+
+**Bug found by the on-screen test**
+- Each move schedules a second frame set 0.4 s later, for apps that resize in steps. When
+  actions came faster than that (tapping Thirds twice), the older second set put the window
+  back. Each window now remembers its newest move, and a stale second set does nothing.
+- Known and accepted: dragging a window yourself within 0.4 s of an action still gets the
+  second set. That's rare, and the second set is what the brief asks for.
+
+**Test run**
+- 133 unit tests.
+- On screen, on TextEdit test windows:
+  - 20 of 20 action checks: every starter action against frames worked out independently,
+    Next Display through all 3 displays and back, revert after three actions, undo, Thirds
+    looping per window, and a run-all chain.
+  - 7 of 7 for the rest: an app rule placing a new "Rule test" window on the right half, an
+    action hotkey, and the palette (placement, key C, grid drag, Esc).
+- The palette's first draft ran folder sections into the top-level actions below them. Now a
+  divider separates them (image above).
+- The owner's 15 windows were restored exactly, and Hammerspoon is back on stable v0.1.
+
+### Review fixes (Sonnet milestone 2 review: pass with fixes, all 10 applied)
+- Palette: opening it closes any open palette first. Before, a second open could leave its
+  bare-key hotkeys active everywhere. It now also closes on a click outside, when another window
+  comes to the front, or after 20 s idle.
+- Chains that contain themselves are refused when the file loads, with a depth limit as a
+  backstop.
+- A chain step after "full screen" no longer crashes.
+- Numbers in actions, including inline chain steps, are validated, and an impossible frame is
+  never set.
+- App rules wait while a layout places or launches windows, and a plain folder can't be a
+  rule's action.
+- Move to the display north, south, east or west picks one that's really beside the current
+  display.
+- Every move counts as a window's newest move, even when the window is already in place, so a
+  stale second set can't fire.
+- Revert remembers frames from any windOh move (layouts too) and keeps the window on a
+  connected display.
+- Action hotkeys aren't rebound after a stop.
+- Shrink never enlarges a small window.
+- 141 unit tests. The on-screen rerun passed 27 of 27 plus 3 new palette checks (no leaked
+  keys, closes on focus change, closes on a click outside). The owner's windows were restored
+  exactly.

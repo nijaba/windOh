@@ -3,6 +3,8 @@
 // error and the caller keeps the file read-only until it parses again.
 'use strict';
 
+const A = require('./actions.js');
+
 const DEFAULT_OPTIONS = {
   autoApply: true,              // apply layouts when the display set changes
   applyOnWake: true,            // ...and on wake/unlock when the display set changed meanwhile
@@ -14,6 +16,8 @@ const DEFAULT_OPTIONS = {
   secondSetDelay: 0.4,          // set frames again after this, for apps that resize in steps
   launchTimeoutSeconds: 10,     // wait this long for launched apps' windows
   menuBar: true,
+  defaultActionsAdded: true,    // set once the starter actions were added (deleting them all is kept)
+  palettePosition: 'window',    // 'window': next to the active window; 'center': middle of its screen
 };
 
 function defaultConfig() {
@@ -22,7 +26,7 @@ function defaultConfig() {
     options: Object.assign({}, DEFAULT_OPTIONS),
     layouts: [],
     auto: { sets: {}, counts: {} },
-    actions: [],
+    actions: A.defaultActions(),
     rules: [],
     keyboard: {},
     hover: {},
@@ -73,6 +77,16 @@ function parseConfig(text) {
       const bad = windowProblem(l.windows[j]);
       if (bad) return { ok: false, error: 'layout "' + l.name + '", window #' + (j + 1) + ': ' + bad };
     }
+  }
+  const ap = A.actionsProblem(c.actions);
+  if (ap) return { ok: false, error: ap };
+  const rp = A.rulesProblem(c.rules, c.actions);
+  if (rp) return { ok: false, error: rp };
+  // Files from before actions existed get the starter actions once.
+  if (!(raw.options && raw.options.defaultActionsAdded) && !(Array.isArray(raw.actions) && raw.actions.length)) {
+    c.actions = A.defaultActions();
+    c.options.defaultActionsAdded = true;
+    c.upgraded = true;
   }
   for (const [where, map] of [['auto.sets', c.auto.sets], ['auto.counts', c.auto.counts]]) {
     for (const [k, v] of Object.entries(map)) if (!names.has(v)) warnings.push(where + ' "' + k + '" points to a missing layout "' + v + '"');

@@ -9,11 +9,13 @@
 const { Store } = require('./hs/store.js');
 const { Engine } = require('./hs/engine.js');
 const { UI } = require('./hs/ui.js');
+const { Actions } = require('./hs/actions.js');
+const { Palette } = require('./hs/palette.js');
 
 const HYPER = ['ctrl', 'alt', 'cmd'];
 const DEFAULT_HOTKEYS = {
   picker:  [HYPER, 'l'],
-  palette: [HYPER, 'p'],        // milestone 2
+  palette: [HYPER, 'p'],
   keyboard:[HYPER, 'space'],    // milestone 3
   undo:    [HYPER, 'z'],
   save:    [HYPER, 's'],
@@ -26,6 +28,8 @@ const windOh = {
   store: null,
   engine: null,
   ui: null,
+  actions: null,
+  palette: null,
   hotkeys: [],
   options: {},
 
@@ -37,9 +41,12 @@ const windOh = {
     this.store.onError = msg => this.ui.configError(msg);
     this.store.load();
     this.engine = new Engine(this.store, this.ui);
-    this.store.onChange = () => { this.bindHotkeysFromConfig(); };
+    this.actions = new Actions(this);
+    this.palette = new Palette(this);
+    this.store.onChange = () => { this.bindHotkeysFromConfig(); this.actions.bindHotkeys(); };
     this.store.watch();
     this.engine.start();
+    this.actions.start();
     if (this.store.config.options.menuBar !== false) this.ui.startMenu();
     this.bindHotkeysFromConfig();
     hs.urlevent.bind('windoh', (name, params) => this.handleURL(params || {}));
@@ -52,6 +59,8 @@ const windOh = {
   stop() {
     this.unbindHotkeys();
     try { hs.urlevent.bind('windoh', null); } catch (e) {}
+    if (this.palette) { try { this.palette.close(); } catch (e) {} }
+    if (this.actions) { try { this.actions.stop(); } catch (e) {} }
     if (this.engine) { try { this.engine.stop(); } catch (e) {} }
     if (this.store) { try { this.store.unwatch(); } catch (e) {} }
     if (this.ui) { try { this.ui.stopMenu(); } catch (e) {} }
@@ -76,6 +85,7 @@ const windOh = {
     this.unbindHotkeys();
     const actions = {
       picker: () => this.ui.showPicker(),
+      palette: () => this.palette.toggle(),
       undo: () => this.engine.undoLast(),
       save: () => this.ui.promptSave(),
       restore: () => this.engine.restoreLast(),
@@ -100,6 +110,7 @@ const windOh = {
   // From the picker.
   perform(choice) {
     if (choice.kind === 'apply') this.engine.apply(choice.name);
+    else if (choice.kind === 'action') this.actions.run(choice.name, choice.winId);
     else if (choice.kind === 'restore') this.engine.restoreLast();
     else if (choice.kind === 'undo') this.engine.undoLast();
     else if (choice.kind === 'save') this.ui.promptSave();
@@ -107,9 +118,12 @@ const windOh = {
 
   // hammerspoon2://windoh?action=apply&layout=Work
   //                      ?action=save&layout=Work   (an existing layout needs &mode=replace|merge)
-  //                      ?action=undo   ?action=restore
+  //                      ?action=run&name=Left%20Half
+  //                      ?action=undo   ?action=restore   ?action=palette
   handleURL(p) {
     const a = (p.action || '').toLowerCase();
+    if (a === 'run' && p.name) return this.actions.run(p.name);
+    if (a === 'palette') return this.palette.open();
     if (a === 'apply' && p.layout) return this.engine.apply(p.layout);
     if (a === 'save' && p.layout) {
       const exists = this.store.config.layouts.some(l => l.name === p.layout);
