@@ -113,7 +113,8 @@ function targetScreen(a, screens, from) {
     ? Math.min(src.y + src.h, s.frame.y + s.frame.h) > Math.max(src.y, s.frame.y)
     : Math.min(src.x + src.w, s.frame.x + s.frame.w) > Math.max(src.x, s.frame.x);
   const all = screens.map((s, i) => ({ i, d: sgn * (G.center(s.frame)[axis] - c[axis]), o: overlaps(s) })).filter(o => o.i !== from && o.d > 0);
-  const near = all.filter(o => o.o).length ? all.filter(o => o.o) : all;
+  // adjacentOnly: only a display really beside this one (keyboard mode); else the nearest that way.
+  const near = all.filter(o => o.o).length || a.adjacentOnly ? all.filter(o => o.o) : all;
   const ahead = near.sort((p, q) => p.d - q.d);
   if (ahead.length) return ahead[0].i;
   if (!loop) return null;
