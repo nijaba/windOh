@@ -82,6 +82,11 @@ function parseConfig(text) {
   if (ap) return { ok: false, error: ap };
   const kp = require('./keyboard.js').keyboardProblem(c.keyboard, c.actions);
   if (kp) return { ok: false, error: kp };
+  const S = require('./settings.js');
+  const op = S.optionsProblem(raw.options);
+  if (op) return { ok: false, error: op };
+  const hkp = S.hotkeysProblem(c.keyboard && c.keyboard.hotkeys);
+  if (hkp) return { ok: false, error: hkp };
   const hp = require('./hover.js').hoverProblem(c.hover);
   if (hp) return { ok: false, error: hp };
   const rp = A.rulesProblem(c.rules, c.actions);
