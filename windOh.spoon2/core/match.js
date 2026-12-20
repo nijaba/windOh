@@ -21,8 +21,19 @@ function looseTitle(t) {
   return cleanName(t).toLowerCase().replace(/\d+/g, '').replace(/\s+/g, ' ').trim();
 }
 
+// The last part of a title, after its final " - " or " — " separator, loosely compared.
+// Browsers end their titles with the profile ("Page - Google Chrome - Work"), many other apps
+// with the document or folder name, so this tells windows apart when the page in front changed.
+// Empty when the title has no separator.
+function titleTail(t) {
+  const s = cleanName(t);
+  const m = s.match(/^.*\s[-\u2013\u2014]\s(.+)$/);
+  return m ? looseTitle(m[1]) : '';
+}
+
 // Pairs saved windows (by index) with current windows (by id) within one app:
-// exact title first, then loose title, then whatever is left in front-to-back order.
+// exact title first, then loose title, then the title's last part (see titleTail),
+// then whatever is left in front-to-back order.
 function matchWithinApp(savedIdx, saved, currents, used, pairs) {
   const take = (i, c) => { pairs.push({ saved: i, id: c.id }); used.add(c.id); };
   let left = savedIdx.slice();
@@ -33,9 +44,10 @@ function matchWithinApp(savedIdx, saved, currents, used, pairs) {
     if (c) { take(i, c); return false; }
     return true;
   });
-  for (const pass of [w => w.title || '', w => looseTitle(w.title)]) {
+  for (const pass of [w => w.title || '', w => looseTitle(w.title), w => titleTail(w.title)]) {
     left = left.filter(i => {
       const key = pass(saved[i]);
+      if (!key) return true;
       const c = currents.find(c => !used.has(c.id) && pass(c) === key);
       if (c) { take(i, c); return false; }
       return true;
@@ -85,4 +97,4 @@ function matchWindows(saved, current, mode) {
   return pairs.sort((a, b) => a.saved - b.saved);
 }
 
-module.exports = { cleanName, appKey, looseTitle, matchWindows };
+module.exports = { cleanName, appKey, looseTitle, titleTail, matchWindows };

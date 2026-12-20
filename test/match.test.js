@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { matchWindows, appKey, looseTitle, cleanName } = require('../windOh.spoon2/core/match.js');
+const { matchWindows, appKey, looseTitle, cleanName, titleTail } = require('../windOh.spoon2/core/match.js');
 
 const w = (id, app, title, bundleID) => ({ id, app, title, bundleID });
 const ids = pairs => pairs.map(p => [p.saved, p.id]);
@@ -107,4 +107,64 @@ test('result is sorted by saved index', () => {
   const saved = [w(0, 'A', '', 'a'), w(0, 'B', '', 'b')];
   const cur = [w(10, 'B', '', 'b'), w(11, 'A', '', 'a')];
   assert.deepEqual(matchWindows(saved, cur, 'app').map(p => p.saved), [0, 1]);
+});
+
+test('titleTail takes the last part after a spaced separator, loosely', () => {
+  assert.equal(titleTail('Inbox - Google Chrome - Sam (work.example)'), 'sam (work.example)');
+  assert.equal(titleTail('Page \u2014 Work'), 'work');
+  assert.equal(titleTail('Page \u2013 Work'), 'work');
+});
+
+test('titleTail is empty without a spaced separator', () => {
+  assert.equal(titleTail('Plain title'), '');
+  assert.equal(titleTail('e-mail'), '');
+  assert.equal(titleTail(''), '');
+});
+
+test('titleTail ignores invisible format characters and case', () => {
+  assert.equal(titleTail('Page - \u200EWORK\u200F'), 'work');
+});
+
+test('Chrome windows of different profiles keep their profile when the pages changed', () => {
+  const saved = [
+    w(0, 'Chrome', 'Inbox - Google Chrome - studio (studio.example)', 'chr'),
+    w(0, 'Chrome', 'PR #4 - Google Chrome - Sam', 'chr'),
+    w(0, 'Chrome', 'Proposal - Google Chrome - Sam (work.example)', 'chr'),
+  ];
+  const cur = [
+    w(10, 'Chrome', 'Docs - Google Chrome - Sam (work.example)', 'chr'),
+    w(11, 'Chrome', 'Calendar - Google Chrome - studio (studio.example)', 'chr'),
+    w(12, 'Chrome', 'Issues - Google Chrome - Sam', 'chr'),
+  ];
+  assert.deepEqual(ids(matchWindows(saved, cur, 'app')), [[0, 11], [1, 12], [2, 10]]);
+});
+
+test('exact title wins over tail', () => {
+  const saved = [w(0, 'Code', 'Inbox - Work', 'c')];
+  const cur = [w(10, 'Code', 'Other - Work', 'c'), w(11, 'Code', 'Inbox - Work', 'c')];
+  assert.deepEqual(ids(matchWindows(saved, cur, 'app')), [[0, 11]]);
+});
+
+test('loose title wins over tail', () => {
+  const saved = [w(0, 'Code', 'Inbox (3) - Work', 'c')];
+  const cur = [w(10, 'Code', 'Other - Work', 'c'), w(11, 'Code', 'inbox (5) - work', 'c')];
+  assert.deepEqual(ids(matchWindows(saved, cur, 'app')), [[0, 11]]);
+});
+
+test('a window whose tail matches nothing falls back to front-to-back order with what is left', () => {
+  const saved = [w(0, 'Code', 'A - Work', 'c'), w(0, 'Code', 'B - Gone', 'c')];
+  const cur = [w(10, 'Code', 'X - Home', 'c'), w(11, 'Code', 'Y - Work', 'c')];
+  assert.deepEqual(ids(matchWindows(saved, cur, 'app')), [[0, 11], [1, 10]]);
+});
+
+test('saved windows with the same tail take current windows with that tail front to back', () => {
+  const saved = [w(0, 'Code', 'A - Work', 'c'), w(0, 'Code', 'B - Work', 'c')];
+  const cur = [w(10, 'Code', 'Z - Home', 'c'), w(11, 'Code', 'P - Work', 'c'), w(12, 'Code', 'Q - Work', 'c')];
+  assert.deepEqual(ids(matchWindows(saved, cur, 'app')), [[0, 11], [1, 12]]);
+});
+
+test('empty titles still pair by order', () => {
+  const saved = [w(0, 'Code', '', 'c'), w(0, 'Code', '', 'c')];
+  const cur = [w(10, 'Code', '', 'c'), w(11, 'Code', '', 'c')];
+  assert.deepEqual(ids(matchWindows(saved, cur, 'app')), [[0, 10], [1, 11]]);
 });
