@@ -57,6 +57,8 @@ const windOh = {
 
   // Stops everything at once: hotkeys, watchers, timers, menu, URL handler.
   stop() {
+    const wasRunning = this.running;
+    this.running = false;          // first: nothing re-binds hotkeys while we stop
     this.unbindHotkeys();
     try { hs.urlevent.bind('windoh', null); } catch (e) {}
     if (this.settings) { try { this.settings.close(); } catch (e) {} }
@@ -67,8 +69,6 @@ const windOh = {
     if (this.engine) { try { this.engine.stop(); } catch (e) {} }
     if (this.store) { try { this.store.unwatch(); } catch (e) {} }
     if (this.ui) { try { this.ui.stopMenu(); } catch (e) {} }
-    const wasRunning = this.running;
-    this.running = false;
     if (wasRunning) try { hs.ui.alert('windOh stopped').duration(1.5).show(); } catch (e) {}
     return this;
   },

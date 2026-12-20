@@ -19,6 +19,9 @@ class SettingsWindow {
     this.base = null;        // the config the page shows now
     this.recording = false;  // hotkeys are off while a shortcut is being typed
     this.pendingRebind = false;
+    this.recTimer = null;    // ends a recording the page never ended
+    this.rev = 0;            // which data the page holds; an edit made on older data is refused
+    this.stale = false;      // the file changed while recording: send it once recording ends
     this.tab = null;
   }
 
@@ -45,7 +48,7 @@ class SettingsWindow {
       .loadHTML(html(S.kit.toString()));
     this.win = hs.ui.window(rect)
       .windowTitle(TITLE).titled(true).closable(true).miniaturizable(true).allowResize(true).allowKeyboardFocus(true)
-      .onHide(() => this.closed())
+      .onHide(() => this.close())
       .onDestroy(() => this.closed())
       .webview(this.wv)
       .show();
@@ -88,17 +91,21 @@ class SettingsWindow {
     } catch (e) {}
     let version = '';
     try { version = require('../spoon.json').version; } catch (e) {}
+    this.rev++;
     const d = S.pageData(cfg, {
       path: this.store.path, error: this.store.error, screens: screens.map(s => ({ name: s.name, uuid: s.uuid })),
       setKey: screens.length ? displaySetKey(screens) : '', apps, version,
     });
+    d.rev = this.rev;
     if (this.tab) { d.tab = this.tab; this.tab = null; }
     return d;
   }
 
   // The file changed on disk (by hand, or by windOh elsewhere): show it as it is now.
   refresh() {
-    if (!this.wv || this.recording) return;
+    if (!this.wv) return;
+    if (this.recording) { this.stale = true; return; }
+    this.stale = false;
     try { this.wv.execJS('window.windOhUpdate && window.windOhUpdate(' + JSON.stringify(this.data()) + ')'); } catch (e) {}
   }
 
@@ -106,8 +113,8 @@ class SettingsWindow {
     try {
       if (!body || typeof body !== 'object') return { ok: false, error: 'bad message' };
       switch (body.type) {
-        case 'ready': return this.data();
-        case 'edit': return this.edit(body.edits);
+        case 'ready': this.setRecording(false); return this.data();
+        case 'edit': return this.edit(body.edits, body.rev);
         case 'recording': this.setRecording(!!body.on); return { ok: true };
         case 'run': return this.run(body);
         default: return { ok: false, error: 'unknown message "' + body.type + '"' };
@@ -123,8 +130,12 @@ class SettingsWindow {
     return hs.fs.exists(p) ? hs.fs.read(p) : null;
   }
 
-  edit(edits) {
-    const r = S.applyEdits(this.readDisk(), this.base, edits);
+  edit(edits, rev) {
+    if (rev !== undefined && rev !== this.rev) {
+      return { ok: false, reason: 'conflict', error: 'the settings changed while you were editing, so this change was not saved. The window now shows them as they are.', data: this.data() };
+    }
+    const text = this.readDisk();
+    const r = S.applyEdits(text, this.base, edits);
     if (!r.ok) {
       // The file is newer than the page: take it as it is (an error there makes the page read-only).
       if (r.reason !== 'invalid') this.store.load(true);
@@ -132,12 +143,16 @@ class SettingsWindow {
     }
     if (!r.changed.length) return { ok: true, data: this.data() };
     const before = this.store.config;
+    // The text was just read and checked: it is what the store has seen, without an error.
+    this.store.error = null;
+    this.store.seen = text;
     this.store.config = r.config;
     if (!this.store.save()) {
       this.store.config = before;
       return { ok: false, error: 'could not write the settings file', data: this.data() };
     }
-    this.applied(r.changed);
+    // Sections that differ from before, including hand edits merged in from the disk.
+    this.applied(S.SECTIONS.filter(k => JSON.stringify(before[k]) !== JSON.stringify(r.config[k])));
     return { ok: true, data: this.data() };
   }
 
@@ -160,15 +175,25 @@ class SettingsWindow {
     try { this.spoon.actions.bindHotkeys(); } catch (e) {}
   }
 
+  // While a shortcut is typed, windOh's hotkeys are off so the keys reach the page, except the
+  // emergency stop. They come back when the page says so, on close, on reload, or after 20 s.
   setRecording(on) {
     if (on === this.recording) return;
     this.recording = on;
+    if (this.recTimer) { try { this.recTimer.stop(); } catch (e) {} this.recTimer = null; }
     if (on) {
       try { this.spoon.unbindHotkeys(); } catch (e) {}
       try { this.spoon.actions.unbindHotkeys(); } catch (e) {}
+      try {
+        const stop = this.spoon.hotkeySpecs().stop;
+        const hk = hs.hotkey.bind(stop[0], stop[1], () => this.spoon.stop());
+        if (hk) this.spoon.hotkeys.push(hk);
+      } catch (e) {}
+      this.recTimer = hs.timer.doAfter(20, () => { this.recTimer = null; this.setRecording(false); this.refresh(); });
     } else {
       if (this.spoon.running) this.rebind();
       this.pendingRebind = false;
+      if (this.stale) hs.timer.doAfter(0, () => this.refresh());
     }
   }
 

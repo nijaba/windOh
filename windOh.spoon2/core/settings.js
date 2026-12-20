@@ -143,7 +143,9 @@ function kit() {
 
   // Renaming an action also renames what points to it: chain steps, rules, keyboard-mode keys.
   // Changes config in place; returns an error message or null.
-  function renameAction(config, from, to) {
+  // defaultKeys: keyboard-mode keys that apply when the file doesn't set them; one that pointed
+  // to the old name is written into the file with the new name.
+  function renameAction(config, from, to, defaultKeys) {
     to = String(to || '').trim();
     if (!to) return 'a name can\'t be empty';
     if (from === to) return null;
@@ -157,18 +159,23 @@ function kit() {
     for (const r of config.rules || []) if (r && r.action === from) r.action = to;
     const keys = config.keyboard && config.keyboard.keys;
     if (keys) for (const k of Object.keys(keys)) if (keys[k] === from) keys[k] = to;
+    for (const [k, v] of Object.entries(defaultKeys || {})) {
+      if (v !== from || (keys && Object.prototype.hasOwnProperty.call(keys, k))) continue;
+      config.keyboard = config.keyboard || {};
+      config.keyboard.keys = Object.assign({}, config.keyboard.keys, { [k]: to });
+    }
     return null;
   }
 
   // What still points to an action: ["rule #1 (Terminal)", "chain \"Thirds\"", ...].
-  function actionUsers(config, name) {
+  function actionUsers(config, name, defaultKeys) {
     const users = [];
     for (const { action } of flatten(config.actions)) {
       if (action.type === 'chain' && (action.steps || []).some(s => s && s.ref === name)) users.push('chain "' + action.name + '"');
     }
     (config.rules || []).forEach((r, i) => { if (r && r.action === name) users.push('rule #' + (i + 1) + ' (' + r.app + ')'); });
-    const keys = (config.keyboard && config.keyboard.keys) || {};
-    for (const k of Object.keys(keys)) if (keys[k] === name) users.push('keyboard mode ' + k);
+    const keys = Object.assign({}, defaultKeys || {}, (config.keyboard && config.keyboard.keys) || {});
+    for (const k of Object.keys(keys)) if (keys[k] === name) users.push('the ' + k + ' key in keyboard mode');
     return users;
   }
 

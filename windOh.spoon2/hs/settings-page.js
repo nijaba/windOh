@@ -125,7 +125,7 @@ function pageMain(K, ICONS) {
 
   const readOnly = () => !!(st.data && st.data.error);
 
-  function setStatus(text, err) { st.status = text; st.statusErr = !!err; renderFooter(); }
+  function setStatus(text, err) { st.status = text; st.statusErr = !!err; if (!err) st.confirmDelete = null; renderFooter(); }
 
   // Save the given sections of st.cfg. On failure the window goes back to what the file holds.
   async function commit(sections, okText) {
@@ -133,7 +133,7 @@ function pageMain(K, ICONS) {
     const edits = {};
     for (const s of sections) edits[s] = st.cfg[s];
     let r;
-    try { r = await send('edit', { edits }); } catch (e) { r = { ok: false, error: String(e && e.message || e) }; }
+    try { r = await send('edit', { edits, rev: st.data.rev }); } catch (e) { r = { ok: false, error: String(e && e.message || e) }; }
     if (r && r.data) load(r.data, true);
     else st.cfg = clone(st.data.config);
     if (r && r.ok) setStatus(okText || 'Saved', false);
@@ -218,6 +218,9 @@ function pageMain(K, ICONS) {
     const onBlur = () => { stop(); setStatus('', false); render(); };
     const onKey = e => {
       e.preventDefault(); e.stopPropagation();
+      try { recordKey(e); } catch (err) { stop(); setStatus('Recording failed: ' + err.message, true); render(); }
+    };
+    const recordKey = e => {
       if (['Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'Fn'].includes(e.key)) return;
       const mods = K.modsFromEvent(e);
       if (!mods.length && e.code === 'Escape') { stop(); setStatus('', false); render(); return; }
@@ -333,7 +336,7 @@ function pageMain(K, ICONS) {
     if (!sel) return;
     const names = K.flatten([sel.action]).map(x => x.action.name);
     const users = [];
-    for (const n of names) for (const u of K.actionUsers(st.cfg, n)) users.push('"' + n + '" is used by ' + u);
+    for (const n of names) for (const u of K.actionUsers(st.cfg, n, st.data.defaults.keyboard.keys)) users.push('"' + n + '" is used by ' + u);
     // Uses inside the deleted folder itself don't count.
     const outside = users.filter(u => !names.some(n => u.endsWith('chain "' + n + '"')));
     if (outside.length) { setStatus('Can\'t delete: ' + outside.join('; ') + '. Change that first.', true); return; }
@@ -402,7 +405,7 @@ function pageMain(K, ICONS) {
     rows.push(h('div', { class: 'row' }, h('label', { class: 'l', for: nid('a-name') }, 'Name',
       h('span', { class: 'hint' }, 'A name starting with "." hides it from menus and the palette.')),
       textIn('a-name', () => a.name, v => {
-        const err = K.renameAction(st.cfg, a.name, v);
+        const err = K.renameAction(st.cfg, a.name, v, st.data.defaults.keyboard.keys);
         if (err) { setStatus('Not renamed: ' + err, true); render(); return; }
         st.action = String(v).trim(); commit(['actions', 'rules', 'keyboard'], 'Renamed');
       })));
@@ -520,8 +523,8 @@ function pageMain(K, ICONS) {
     const l = L.find(x => x.name === st.layout);
     const ro = readOnly();
     const list = h('div', { class: 'list' },
-      h('div', { class: 'items', tabindex: 0, id: 'layout-list', onkeydown: e => listKeys(e, L.map(x => x.name), n => { st.layout = n; render(); }) },
-        L.length ? L.map(x => h('div', { class: 'item' + (x.name === st.layout ? ' on' : ''), onclick: () => { st.layout = x.name; render(); } },
+      h('div', { class: 'items', tabindex: 0, id: 'layout-list', onkeydown: e => listKeys(e, L.map(x => x.name), n => { st.layout = n; st.confirmDelete = null; render(); }) },
+        L.length ? L.map(x => h('div', { class: 'item' + (x.name === st.layout ? ' on' : ''), onclick: () => { st.layout = x.name; st.confirmDelete = null; render(); } },
           h('span', { class: 'n' }, x.name), h('span', { class: 'k' }, (x.windows || []).length + ' win'))) : h('div', { class: 'empty small' }, 'No layouts yet')),
       h('div', { class: 'tools' },
         h('input', { type: 'text', id: nid('new-layout'), placeholder: 'New layout name', value: st.newLayout, style: 'width:auto;flex:1;min-width:0', disabled: ro,
@@ -574,7 +577,10 @@ function pageMain(K, ICONS) {
         h('span', { style: 'flex:1' }),
         h('button', { class: 'b danger', disabled: readOnly(), onclick: () => {
           if (st.confirmDelete !== l.name) { st.confirmDelete = l.name; setStatus('Click Delete again to delete "' + l.name + '".', true); return; }
-          st.confirmDelete = null; K.deleteLayout(st.cfg, l.name); commit(['layouts', 'auto'], 'Deleted "' + l.name + '"');
+          st.confirmDelete = null;
+          const users = K.flatten(st.cfg.actions).filter(x => x.action.type === 'layout' && x.action.layout === l.name).map(x => '"' + x.action.name + '"');
+          if (users.length) { setStatus('Can\'t delete: the action ' + users.join(', ') + ' applies it. Change that first.', true); return; }
+          K.deleteLayout(st.cfg, l.name); commit(['layouts', 'auto'], 'Deleted "' + l.name + '"');
         } }, 'Delete')),
     ];
   }
@@ -753,7 +759,7 @@ function html(kitSource) {
   const script = 'const K = (' + kitSource + ')();\n(' + pageMain.toString() + ')(K, ' + JSON.stringify(ICONS) + ');';
   return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>windOh Settings</title>' +
     '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; script-src \'unsafe-inline\'; img-src data:">' +
-    '<style>' + CSS + '</style></head><body><script>' + script.replace(/<\/script/gi, '<\\/script') + '</script></body></html>';
+    '<style>' + CSS + '</style></head><body><script>' + script.replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--') + '</script></body></html>';
 }
 
 module.exports = { html, pageMain, CSS, ICONS };

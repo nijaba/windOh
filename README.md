@@ -3,16 +3,17 @@
 windOh is a Spoon for [Hammerspoon 2](https://www.hammerspoon.org/2) that saves your window
 layouts and puts them back when your displays change. Plug in a monitor, wake your Mac or
 undock it, and your windows go where you left them. It also has window actions, a keyboard
-mode, and moving or resizing windows by holding keys and pointing. A settings window is coming.
+mode, moving or resizing windows by holding keys and pointing, and a settings window.
 
-Status: milestone 4 of 5 (layouts, actions, keyboard mode and hover move/resize).
+Status: all 5 milestones done (layouts, actions, keyboard mode, hover move/resize and the
+settings window).
 
 ## Install
 
 Install the Spoon once, from the Hammerspoon 2 Console:
 
 ```js
-hs.spoons.install('windOh', { source: 'nijaba/windOh', ref: 'v0.4' })
+hs.spoons.install('windOh', { source: 'nijaba/windOh', ref: 'v0.5' })
 ```
 
 Then load and start it in `~/.config/hammerspoon2/init.js`:
@@ -40,7 +41,7 @@ All hotkeys use ⌃⌥⌘ (Control, Option, Command) plus a key.
 | ⌃⌥⌘ R | Restore last arrangement |
 | ⌃⌥⌘ Esc | Stop windOh |
 
-To change a hotkey, add `keyboard.hotkeys` to the settings file. Each entry is
+Change them in the settings window (Keyboard tab), or add `keyboard.hotkeys` to the settings file. Each entry is
 `[modifiers, key]`; `null` turns a hotkey off. Stop can be moved but not removed.
 
 ```json
@@ -49,7 +50,8 @@ To change a hotkey, add `keyboard.hotkeys` to the settings file. Each entry is
 }
 ```
 
-The names are `picker`, `save`, `undo`, `restore`, `stop`, `palette` and `keyboard`.
+The names are `picker`, `save`, `undo`, `restore`, `stop`, `palette`, `keyboard` and
+`settings` (opens the settings window; no hotkey by default).
 
 ## Actions
 
@@ -248,14 +250,46 @@ hammerspoon2://windoh?action=palette
 hammerspoon2://windoh?action=keyboard
 hammerspoon2://windoh?action=undo
 hammerspoon2://windoh?action=restore
+hammerspoon2://windoh?action=settings
+hammerspoon2://windoh?action=settings&tab=hover
 ```
 
 `save` with `mode=merge` merges into an existing layout. Without it, `save` saves a new layout
-or replaces the existing one.
+or replaces the existing one. `settings` opens the settings window, on the tab given by `tab`
+(`general`, `actions`, `layouts`, `keyboard`, `hover` or `rules`).
+
+## Settings window
+
+Choose Settings… in the windOh menu (or open the `settings` link) to change everything without
+editing the file. Changes are saved as you make them, into the same settings file.
+
+![The settings window, Actions tab](docs/images/m5-settings-actions.png)
+
+| Tab | What it has |
+| --- | --- |
+| General | Automatic arrangement, the menu bar item, where the palette opens, timing, the settings file |
+| Actions | Your actions and folders: add, duplicate, delete, reorder, move into a folder. Each kind has its own fields; a grid action is set by dragging across cells. Shortcuts are recorded by typing them. Chains list their steps, which run other actions or are their own moves |
+| Layouts | Rename, options, Apply Now, Replace or Merge with the current windows, Delete, saving the current windows as a new layout, and which layout is used automatically |
+| Keyboard | The hotkeys, and how keyboard mode works |
+| Hover | Hover move and resize: on or off, the keys, the corner and the style |
+| App Rules | Rules that run an action on new windows of an app |
+
+- Renaming an action or layout also renames what points to it: chain steps, app rules,
+  keyboard-mode keys, automatic choices and "Apply layout" actions. Something still in use
+  can't be deleted; the window says what uses it.
+- A shortcut already used by windOh is refused, and so is one without ⌃, ⌥ or ⌘ (it would fire
+  while you type). While you type a shortcut, windOh's other hotkeys are off, except the
+  emergency stop.
+- Hand edits keep working: the window shows changes to the file as they happen, and a change in
+  the window only replaces the part of the file it edits. If the file was changed by hand since
+  the window last showed it, the change is refused and the window shows the file as it is.
+- If the file has an error, the window says so and changes nothing until the error is fixed.
+- ⌘1 to ⌘6 switch tabs; ⌘W closes the window.
 
 ## Settings file
 
-Settings live in `~/.config/hammerspoon2/windOh.json`. Use "Open Settings File" in the menu.
+Settings live in `~/.config/hammerspoon2/windOh.json`. The settings window edits this file;
+to edit it by hand, use "Open Settings File" in the menu.
 Pass `{configPath: '...'}` to `start()` to use another path. If you edit it by hand, windOh
 picks up the changes. If the file has an error, windOh shows a warning and never overwrites
 it: fix the error and it carries on.
@@ -276,6 +310,9 @@ Layouts, defaults and hotkeys are stored there too. The `options` keys and their
 | `menuBar` | `true` | Show the menu bar item |
 | `palettePosition` | `"window"` | Where the palette opens: `"window"` (next to the active window) or `"center"` (middle of its screen) |
 | `defaultActionsAdded` | `true` | Set once the starter actions were added; deleting them all is respected |
+
+These options must have the right kind of value (true or false, or a number from 0; `undoDepth`
+a whole number from 1); a wrong one counts as an error in the file. Unknown keys are kept.
 
 ## Development
 
