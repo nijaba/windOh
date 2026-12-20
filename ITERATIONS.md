@@ -41,3 +41,42 @@ No screenshots in this iteration: nothing visible was built yet, and the test wi
   exists; keeps the 20 most recent saves.
 - `docs/api-inventory.md`: correct web view call (`hs.ui.webview()` embedded with
   `window.webview(el)`), key tap option for keyboard mode, display models made generic.
+
+## Iteration 2: milestone 1, layouts (2026-12-20)
+
+**What changed**
+- `windOh.spoon2`, the first runnable version (0.1.0):
+  - `core/` holds plain logic with no Hammerspoon calls: geometry (fractions of the usable area,
+    clamping), screen lookup (UUID → name → left-to-right → main), window matching (exact title →
+    title ignoring case and numbers → front-to-back; app, order and any modes), layouts (save,
+    plan, Update Replace/Merge), config (parse, validate, rename/delete updates defaults),
+    auto-apply choice (exact set → count → last arrangement), undo history and debounce.
+  - `hs/` is the Hammerspoon side: windows and screens, the settings file (watched, never
+    overwritten while broken, atomic writes), the engine (auto-apply after a 2.5 s settle, no
+    snapshot for 15 s after a display change, wake/unlock, launch missing apps, hide other apps,
+    undo of the last 10 that also unhides apps), and the UI (menu bar menu, layout finder, save
+    prompt, notification with Undo).
+  - `init.js` binds the hotkeys (⌃⌥⌘ L find, S save, Z undo, R restore, Esc stop; all can be
+    changed in the settings file) and handles `hammerspoon2://windoh?action=apply|save|undo|restore`.
+- 103 unit tests (`npm test`) and GitHub Actions CI. README rewritten for users.
+- `dev/m1-test.sh`: 17 on-screen checks on TextEdit test windows, mirroring displays to
+  simulate unplugging them.
+
+**Test runs**
+- Run 1: 17 of 17 passed. Also checked by hand: Launch Missing Apps placed Calculator exactly,
+  Hide Other Apps hid 17 apps and Undo showed them all again, and ⌃⌥⌘Esc released every hotkey,
+  timer, listener, the menu and the file watcher.
+- Review (Sonnet): pass with 11 fixes, all applied. The most important: saving deleted the old
+  file before moving the new one into place (now one atomic write); a file briefly missing during
+  an editor's save could have reset the layouts; a display change while asleep could auto-apply;
+  a link could silently replace a layout (now needs `&mode=replace|merge`).
+- Run 2 (after the fixes): 17 of 17 passed; the menu builds; a save link without a mode leaves
+  the layout alone. The owner's 19 windows were restored exactly after each run.
+
+**Known gaps**
+- The loose-title check on screen can't tell loose matching from the front-to-back fallback
+  (only one window is left at that point). Unit tests cover the loose rule itself.
+- The notification's Undo button still needs a click from the owner to confirm (Notification
+  Center can't be driven by computer use).
+- No screenshots: windOh's visible parts in this milestone are the menu bar menu and system
+  dialogs, and capturing them would mean capturing the owner's screen.

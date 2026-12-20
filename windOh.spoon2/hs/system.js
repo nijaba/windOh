@@ -1,0 +1,109 @@
+// hs/system.js: everything that reads or moves real windows and screens.
+'use strict';
+
+const G = require('../core/geometry.js');
+
+function plainRect(r) { return r ? { x: r.x, y: r.y, w: r.w, h: r.h } : null; }
+
+function screens() {
+  return hs.screen.all().map(s => ({ uuid: s.uuid, name: s.name, frame: plainRect(s.frame) }));
+}
+
+function mainUuid() {
+  const m = hs.screen.main();
+  return m ? m.uuid : null;
+}
+
+function describe(w) {
+  const app = w.application;
+  return { id: w.id, bundleID: app ? app.bundleID : null, app: app ? app.name : null, title: w.title || '', frame: plainRect(w.frame) };
+}
+
+// Standard, visible, not minimized windows, front to back.
+function windows() {
+  const out = [];
+  for (const w of hs.window.orderedWindows()) {
+    try {
+      if (!w.isStandard || w.isMinimized || w.isFullscreen) continue;
+      const d = describe(w);
+      if (d.frame) out.push(d);
+    } catch (e) { /* window closed while we looked */ }
+  }
+  return out;
+}
+
+function setFrame(id, frame) {
+  const w = hs.window.forID(id);
+  if (!w) return false;
+  try { w.moveAndResize(new HSRect(frame.x, frame.y, frame.w, frame.h), 0); return true; } catch (e) { return false; }
+}
+
+function frameOf(id) {
+  const w = hs.window.forID(id);
+  return w ? plainRect(w.frame) : null;
+}
+
+// Apply moves [{id, frame}] given front to back. opts: {delay, raise, after(seconds, fn)}. Returns the frames from before, for undo.
+// Frames are set twice (again after `delay` seconds) for apps that resize in steps or change
+// screens. Windows already in place are left alone. Stacking: raised back to front so the
+// first window ends on top, unless opts.raise === false.
+function applyMoves(moves, opts) {
+  const o = opts || {};
+  const before = [];
+  const todo = [];
+  for (const m of moves) {
+    const cur = frameOf(m.id);
+    if (!cur) continue;
+    if (G.nearlyEqual(cur, m.frame, 1)) continue;
+    before.push({ id: m.id, frame: cur });
+    todo.push(m);
+  }
+  for (const m of todo) setFrame(m.id, m.frame);
+  if (o.raise !== false) {
+    for (let i = moves.length - 1; i >= 0; i--) {
+      const w = hs.window.forID(moves[i].id);
+      if (w) try { w.raise(); } catch (e) {}
+    }
+  }
+  if (todo.length && o.delay !== 0) {
+    const after = o.after || ((s, fn) => hs.timer.doAfter(s, fn));
+    after(o.delay || 0.4, () => {
+      for (const m of todo) {
+        const cur = frameOf(m.id);
+        if (cur && !G.nearlyEqual(cur, m.frame, 1)) setFrame(m.id, m.frame);
+      }
+    });
+  }
+  return before;
+}
+
+function bundleRunning(bundleID) {
+  return !!hs.application.matchingBundleID(bundleID);
+}
+
+function launch(bundleID) {
+  try { return hs.application.launchOrFocus(bundleID); } catch (e) { return Promise.resolve(false); }
+}
+
+// Hide every regular app whose key isn't in `keep` (a Set of match.appKey values).
+// Returns the PIDs it hid, so undo can show them again.
+function hideOthers(keep, appKeyOf) {
+  const hidden = [];
+  for (const app of hs.application.runningApplications()) {
+    try {
+      if (app.kind !== 'standard' || app.isHidden) continue;
+      if (app.bundleID === 'net.tenshu.Hammerspoon-2') continue;
+      if (keep.has(appKeyOf({ bundleID: app.bundleID, app: app.name }))) continue;
+      app.hide(); hidden.push(app.pid);
+    } catch (e) {}
+  }
+  return hidden;
+}
+
+function unhide(pids) {
+  for (const pid of pids || []) {
+    try { const app = hs.application.fromPID(pid); if (app) app.unhide(); } catch (e) {}
+  }
+}
+
+module.exports = { plainRect, screens, mainUuid, windows, setFrame, frameOf, applyMoves, bundleRunning, launch, hideOthers, unhide };

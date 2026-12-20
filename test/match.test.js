@@ -1,0 +1,110 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { matchWindows, appKey, looseTitle, cleanName } = require('../windOh.spoon2/core/match.js');
+
+const w = (id, app, title, bundleID) => ({ id, app, title, bundleID });
+const ids = pairs => pairs.map(p => [p.saved, p.id]);
+
+test('cleanName strips invisible format characters', () => {
+  assert.equal(cleanName('\u200EWhatsApp'), 'WhatsApp');
+});
+
+test('app name with an invisible character equals the plain name when there is no bundle ID', () => {
+  assert.equal(appKey({ app: '\u200EWhatsApp' }), appKey({ app: 'WhatsApp' }));
+});
+
+test('bundle ID wins over app name', () => {
+  assert.equal(appKey({ bundleID: 'com.a', app: 'One' }), appKey({ bundleID: 'com.a', app: 'Two' }));
+  assert.notEqual(appKey({ bundleID: 'com.a', app: 'One' }), appKey({ bundleID: 'com.b', app: 'One' }));
+});
+
+test('looseTitle ignores case and numbers', () => {
+  assert.equal(looseTitle('Inbox (12)'), looseTitle('inbox (3)'));
+});
+
+test('exact title is matched before loose title', () => {
+  const saved = [w(0, 'Mail', 'Inbox (3)', 'm'), w(0, 'Mail', 'Inbox (12)', 'm')];
+  const cur = [w(10, 'Mail', 'Inbox (12)', 'm'), w(11, 'Mail', 'Inbox (3)', 'm')];
+  assert.deepEqual(ids(matchWindows(saved, cur, 'app')), [[0, 11], [1, 10]]);
+});
+
+test('loose title matches when the exact one is missing', () => {
+  const saved = [w(0, 'Mail', 'Inbox (12)', 'm')];
+  const cur = [w(10, 'Mail', 'Drafts', 'm'), w(11, 'Mail', 'inbox (3)', 'm')];
+  assert.deepEqual(ids(matchWindows(saved, cur, 'app')), [[0, 11]]);
+});
+
+test('leftover windows of the same app are paired front to back', () => {
+  const saved = [w(0, 'Code', 'a', 'c'), w(0, 'Code', 'b', 'c')];
+  const cur = [w(10, 'Code', 'x', 'c'), w(11, 'Code', 'y', 'c')];
+  assert.deepEqual(ids(matchWindows(saved, cur, 'app')), [[0, 10], [1, 11]]);
+});
+
+test('each current window is used once', () => {
+  const saved = [w(0, 'Code', 'a', 'c'), w(0, 'Code', 'a', 'c'), w(0, 'Code', 'a', 'c')];
+  const cur = [w(10, 'Code', 'a', 'c'), w(11, 'Code', 'a', 'c')];
+  const pairs = matchWindows(saved, cur, 'app');
+  assert.equal(pairs.length, 2);
+  assert.equal(new Set(pairs.map(p => p.id)).size, 2);
+});
+
+test('mode app never crosses apps', () => {
+  const saved = [w(0, 'Mail', 'a', 'm')];
+  const cur = [w(10, 'Safari', 'a', 's')];
+  assert.deepEqual(matchWindows(saved, cur, 'app'), []);
+});
+
+test('default mode is app', () => {
+  assert.deepEqual(matchWindows([w(0, 'Mail', 'a', 'm')], [w(10, 'Safari', 'a', 's')]), []);
+});
+
+test('mode order pairs n-th saved with n-th current, ignoring apps', () => {
+  const saved = [w(0, 'Mail', 'a', 'm'), w(0, 'Code', 'b', 'c')];
+  const cur = [w(10, 'Safari', 'x', 's'), w(11, 'Notes', 'y', 'n'), w(12, 'Terminal', 'z', 't')];
+  assert.deepEqual(ids(matchWindows(saved, cur, 'order')), [[0, 10], [1, 11]]);
+});
+
+test('mode order leaves extra saved windows unmatched', () => {
+  const saved = [w(0, 'A', '', 'a'), w(0, 'B', '', 'b'), w(0, 'C', '', 'c')];
+  assert.deepEqual(ids(matchWindows(saved, [w(10, 'Z', '', 'z')], 'order')), [[0, 10]]);
+});
+
+test('mode any matches same app first, then leftovers from any app front to back', () => {
+  const saved = [w(0, 'Mail', 'a', 'm'), w(0, 'Code', 'b', 'c')];
+  const cur = [w(10, 'Safari', 'x', 's'), w(11, 'Code', 'y', 'c')];
+  // Code matches 11; Mail has no window so takes the remaining Safari window
+  assert.deepEqual(ids(matchWindows(saved, cur, 'any')), [[0, 10], [1, 11]]);
+});
+
+test('mode any does not steal a window that a same-app saved window needs', () => {
+  const saved = [w(0, 'Mail', 'a', 'm'), w(0, 'Code', 'b', 'c')];
+  const cur = [w(10, 'Code', 'y', 'c')];
+  assert.deepEqual(ids(matchWindows(saved, cur, 'any')), [[1, 10]]);
+});
+
+test('saved entry with an id matches that window first within the same app', () => {
+  const saved = [w(0, 'Code', 'same', 'c'), w(0, 'Code', 'same', 'c')];
+  saved[0].id = 11;
+  saved[1].id = 10;
+  const cur = [w(10, 'Code', 'same', 'c'), w(11, 'Code', 'same', 'c')];
+  assert.deepEqual(ids(matchWindows(saved, cur, 'app')), [[0, 11], [1, 10]]);
+});
+
+test('id match is ignored when the window id belongs to another app', () => {
+  const saved = [Object.assign(w(0, 'Mail', 't', 'm'), { id: 10 })];
+  const cur = [w(10, 'Safari', 't', 's')];
+  assert.deepEqual(matchWindows(saved, cur, 'app'), []);
+});
+
+test('WhatsApp with a left-to-right mark in the current name still matches the saved plain name', () => {
+  const saved = [w(0, 'WhatsApp', 'Chat', null)];
+  const cur = [w(10, '\u200EWhatsApp', 'Chat', null)];
+  assert.deepEqual(ids(matchWindows(saved, cur, 'app')), [[0, 10]]);
+});
+
+test('result is sorted by saved index', () => {
+  const saved = [w(0, 'A', '', 'a'), w(0, 'B', '', 'b')];
+  const cur = [w(10, 'B', '', 'b'), w(11, 'A', '', 'a')];
+  assert.deepEqual(matchWindows(saved, cur, 'app').map(p => p.saved), [0, 1]);
+});
