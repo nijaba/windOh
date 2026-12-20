@@ -21,6 +21,7 @@ class Store {
     this.onError = null;      // called with a message when the file can't be parsed
     this.watcher = null;
     this.lastWritten = null;  // text we wrote last, to ignore our own change events
+    this.seen = null;         // the file's text when we last read or wrote it
     this.state = { last: {} };
   }
 
@@ -35,6 +36,7 @@ class Store {
       if (this.onError) this.onError(this.error);
       return false;
     }
+    this.seen = exists ? text : null;
     const r = C.parseConfig(text);
     if (!r.ok) {
       this.error = r.error;
@@ -56,18 +58,34 @@ class Store {
       if (this.onError) this.onError('not saved: fix the settings file first (' + this.error + ')');
       return false;
     }
+    // The file changed on disk since we read it (a hand edit the watcher hasn't reported yet):
+    // take it first, so it is neither lost nor, if it has an error, overwritten.
+    const now = hs.fs.exists(this.path) ? hs.fs.read(this.path) : null;
+    if (now != null && this.seen != null && now !== this.seen) {
+      const hadError = this.error;
+      this.reloaded = this.load(true);
+      if (this.reloaded && this.onChange) this.onChange(hadError);
+      return false;
+    }
     const text = C.stringify(this.config);
     if (!hs.fs.write(this.path, text)) {          // atomic by default: the old file stays if this fails
       if (this.onError) this.onError('could not write ' + this.path);
       return false;
     }
     this.lastWritten = text;
+    this.seen = text;
     return true;
   }
 
   // Change the config with fn(config) and save; nothing happens while the file has an error.
+  // If the file had just been changed by hand, the change is made again on top of it.
   edit(fn) {
     if (this.error) { this.save(); return false; }
+    this.reloaded = false;
+    fn(this.config);
+    if (this.save()) return true;
+    if (this.error || !this.reloaded) return false;
+    this.reloaded = false;
     fn(this.config);
     return this.save();
   }

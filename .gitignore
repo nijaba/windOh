@@ -5,3 +5,7 @@ windOh.json
 *.personal.json
 /tmp/
 windOh-kickoff-brief.md
+
+# Local-only notes (name the reference app; never committed)
+CLAUDE.local.md
+*.local.md

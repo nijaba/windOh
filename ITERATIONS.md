@@ -268,3 +268,53 @@ No screenshots in this iteration: nothing visible was built yet, and the test wi
   with windOh not loaded at all. Switching Hammerspoon's icon setting to Dock only
   (`dockMenuBehaviour = dock`) stopped it: 0.5% CPU. The old setting was `both`, and the
   preferences were backed up first. windOh's own menu bar item is unaffected.
+
+## Iteration 6: milestone 5 (settings window) → v0.5
+
+**What changed**
+- New settings window (menu: Settings…, or the link `hammerspoon2://windoh?action=settings&tab=…`)
+  with six tabs: General, Actions, Layouts, Keyboard, Hover and App Rules. It is a web page in a
+  Hammerspoon 2 window; changes are saved as you make them.
+- It edits the same settings file. Each change sends only the sections it touches; windOh reads
+  the file as it is on disk right then and merges them in (`core/settings.js` applyEdits). It
+  refuses when the file has an error (the window goes read-only and shows the error), when the
+  section was changed by hand since the window showed it, or when the result would fail the same
+  checks as a hand-edited file. Hand edits show up in the open window.
+- Actions tab: add, duplicate, delete (refused while something uses it), reorder, move into a
+  folder, change kind; a grid action is set by dragging across cells; chains list their steps,
+  each running another action or being its own move. Renames carry over to chain steps, app
+  rules and keyboard-mode keys (also the default ones).
+- Shortcuts are recorded by typing them. One in use, or without ⌃, ⌥ or ⌘, is refused. While
+  recording, windOh's other hotkeys are off; the emergency stop stays on.
+- Layouts tab: rename, options, Apply Now, Replace or Merge with the current windows, Delete,
+  save the current windows as a new layout (the settings window itself is never saved in one),
+  and the automatic choice per display set and per display count.
+- The settings file now also checks `options` values and `keyboard.hotkeys`. A new `settings`
+  hotkey name exists (none by default).
+- `dev/settings-preview.js` writes the page with a fake host, to look at it in a browser.
+- The name of the reference app no longer appears anywhere in the repo's files (owner's request);
+  the local, untracked `CLAUDE.local.md` names it.
+
+![The settings window, Actions tab](docs/images/m5-settings-actions.png)
+
+**Test run**
+- Unit tests: 295 (72 new for the settings core, written by Sonnet).
+- On screen (`dev/m5-test.js`, test settings file only): 28 of 28 at first, then 33 of 33 after
+  the review fixes. Real clicks and typing go into the page; shortcut recording uses real posted
+  key events.
+- The milestone 2 and 3 checks: 51 of 51. The hover checks failed 5 of 31 on the first try
+  because the owner was using the mouse during the run; with the Mac idle, 31 of 31. Runs that
+  drive the pointer now wait until the Mac has been idle for a minute.
+- The owner's windows were restored exactly; their settings file was not touched.
+
+### Review fixes (Sonnet milestone 5 review: pass with fixes, all applied)
+- Stopping windOh while a shortcut was being recorded turned the hotkeys back on. Fixed.
+- Closing the window with its close button left a hidden copy behind. It is now destroyed.
+- Hotkeys could stay off if the page reloaded mid-recording. A reload ends recording, recording
+  ends by itself after 20 s, and the emergency stop stays on throughout.
+- windOh's own saves (layouts, menu choices) check the disk first: a hand edit the file watcher
+  hasn't reported yet is taken in, not lost, and a file that has just broken is not overwritten.
+- An edit from a page holding older data is refused instead of writing over newer data.
+- Hotkeys and the menu bar item follow hand edits merged in by a save from the window.
+- A layout that an "Apply layout" action uses can't be deleted; the delete confirmation resets
+  when you pick another layout.

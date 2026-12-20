@@ -1,8 +1,8 @@
 {
   "name": "windOh",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "author": "nijaba",
-  "description": "Window layouts that follow your displays, grid actions, keyboard mode and hover move/resize.",
+  "description": "Window layouts that follow your displays, grid actions, keyboard mode, hover move/resize and a settings window.",
   "homepage": "https://github.com/nijaba/windOh",
   "license": "MIT",
   "minimumHSVersion": "2.0.0-rc.1"
