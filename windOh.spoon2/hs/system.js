@@ -36,6 +36,20 @@ function windows() {
   return out;
 }
 
+// The front-most standard window under point p, as {id, frame}: checks frames first, so only
+// windows under the pointer cost the more expensive questions.
+function windowAt(p) {
+  for (const w of hs.window.orderedWindows()) {
+    try {
+      const f = plainRect(w.frame);
+      if (!f || p.x < f.x || p.x >= f.x + f.w || p.y < f.y || p.y >= f.y + f.h) continue;
+      if (!w.isStandard || w.isMinimized || w.isFullscreen) continue;
+      return { id: w.id, frame: f };
+    } catch (e) { /* closed while we looked */ }
+  }
+  return null;
+}
+
 function setFrame(id, frame) {
   const w = hs.window.forID(id);
   if (!w) return false;
@@ -122,4 +136,4 @@ function focusedId() {
   return w ? w.id : null;
 }
 
-module.exports = { originals, focusedId, plainRect, screens, mainUuid, windows, setFrame, frameOf, applyMoves, bundleRunning, launch, hideOthers, unhide };
+module.exports = { originals, focusedId, plainRect, screens, mainUuid, windows, windowAt, setFrame, frameOf, applyMoves, bundleRunning, launch, hideOthers, unhide };

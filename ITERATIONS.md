@@ -211,3 +211,60 @@ No screenshots in this iteration: nothing visible was built yet, and the test wi
   synthetic keys report "/"), which is now fixed.
 - 176 unit tests. On screen: 31 of 31 keyboard checks (2 new for holding a key) and 20 of 20
   milestone 2 checks. The owner's windows were restored exactly.
+
+## Iteration 5: milestone 4, hover move and resize (2026-12-20)
+
+![Resizing in outline style](docs/images/m4-outline-resize.png)
+
+**What changed**
+- Hold ⌃⌥ and the window under the pointer follows it. Hold ⌃⌥⇧ and it resizes from the corner
+  nearest the pointer; the opposite corner stays. No click needed; let go to stop. This is the
+  behaviour of the reference app's hover feature; the key choice for resize is mine (the guide gives none).
+- Two styles: `live` (the window follows) and `outline` (a blue frame follows, and the window
+  moves once when you let go). `corner: "bottomRight"` always resizes from the bottom-right.
+- Each hover is one undo step ("Hover move" / "Hover resize"), and Revert knows the window's
+  frame from before.
+- Keys must match exactly, so the ⌃⌥⌘ hotkeys never start a hover. A 3 pt dead zone stops
+  small wobbles while reaching for a hotkey. Nothing starts while a mouse button is held.
+  Adding or removing ⇧ mid-hover switches between move and resize.
+- Cost when idle: one listen-only tap for modifier keys. The pointer tap only runs while the
+  keys are held, the window is looked up once per hover (not on every pointer event), and
+  live updates are capped at about 60 a second; a move only sets the position.
+- `core/hover.js` (pure, unit-tested) holds the key matching, corner choice, frame math and the
+  `hover` settings checks. ⌃⌥⌘ Esc removes the hover taps with everything else.
+
+**Test run**
+- 219 unit tests (43 new for hover, written by Sonnet).
+- On screen, 27 of 27 hover checks on TextEdit test windows. Pointer events were real posted
+  events. Keys were fed to the hover code directly, plus one end-to-end check with real posted
+  ⌃⌥ key events. The checks covered: move, all four resize corners, bottomRight, minimum size,
+  outline, move→resize switching, raise, the dead zone, ⌃⌥⌘, turning hover off, undo and the
+  emergency stop. The milestone 2 and 3 checks reran at 51 of 51.
+- The owner's 17 windows were restored exactly.
+
+### Review fixes (Sonnet milestone 4 review: pass with fixes, all applied)
+- Tap callbacks only record events. Window lookups and moves run on a timer right after, so a
+  slow app can't make macOS switch the taps off. The lookup checks frames first and only asks
+  the windows under the pointer anything more.
+- No hover while keyboard mode or the palette is open, or when ⌃⌥ is left held after letting go
+  of ⌘ from a ⌃⌥⌘ hotkey (only keys going down start a hover).
+- If an app keeps a window bigger or smaller than asked (its own limits), resizing from a left
+  or top corner no longer drags the fixed corner along.
+- Settings: each key set needs ctrl, alt or cmd, and can't be ⌃⌥⌘.
+- Outline updates are capped at about 60 a second, like live ones. The outline style raises
+  the window when you let go, not when the frame starts moving.
+- If the key tap couldn't start (no permission yet), it is retried every 2 s.
+- A click during a hover ends it and keeps what was done.
+- An undo step is recorded whenever the window ended up elsewhere, even if the hover was cut
+  short. There is none for a window closed mid-hover.
+- Panels and dialogs are skipped, as in the reference app; this is now in the README.
+- Rerun: 223 unit tests. On screen, 31 of 31 hover checks (4 new for the fixes), 51 of 51
+  milestone 2 and 3 checks, and the end-to-end check with real posted ⌃⌥ keys. The owner's
+  windows were restored exactly.
+
+**Found along the way (not windOh)**
+- When this run started, Hammerspoon 2 sat at 100% CPU, stuck redrawing its own menu bar icon
+  (an AppKit/SwiftUI loop in `MenuBarExtraController`, after the displays woke). It did the same
+  with windOh not loaded at all. Switching Hammerspoon's icon setting to Dock only
+  (`dockMenuBehaviour = dock`) stopped it: 0.5% CPU. The old setting was `both`, and the
+  preferences were backed up first. windOh's own menu bar item is unaffected.

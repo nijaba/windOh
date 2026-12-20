@@ -82,6 +82,8 @@ function parseConfig(text) {
   if (ap) return { ok: false, error: ap };
   const kp = require('./keyboard.js').keyboardProblem(c.keyboard, c.actions);
   if (kp) return { ok: false, error: kp };
+  const hp = require('./hover.js').hoverProblem(c.hover);
+  if (hp) return { ok: false, error: hp };
   const rp = A.rulesProblem(c.rules, c.actions);
   if (rp) return { ok: false, error: rp };
   // Files from before actions existed get the starter actions once.
