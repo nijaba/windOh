@@ -13,7 +13,7 @@ settings window).
 Install the Spoon once, from the Hammerspoon 2 Console:
 
 ```js
-hs.spoons.install('windOh', { source: 'nijaba/windOh', ref: 'v0.5.1' })
+hs.spoons.install('windOh', { source: 'nijaba/windOh', ref: 'v0.5.2' })
 ```
 
 Then load and start it in `~/.config/hammerspoon2/init.js`:
@@ -217,6 +217,9 @@ rule. The first matching rule wins.
 
 Everything is in the windOh menu bar menu. The hotkeys above do the same things.
 
+- **Applying a layout** brings its windows forward in saved order and focuses the first one, so
+  windows saved in the same place stack with the first on top. After a display change it only
+  takes focus when a window moved; Apply Now in the settings window and chain steps don't.
 - **Save Layout** stores the position of your windows now, along with the displays you have.
   If the name already exists, you choose Update.
 - **Update Layout** has two modes. Replace makes the layout your current windows. Merge adds

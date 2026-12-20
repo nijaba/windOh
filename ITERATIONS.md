@@ -373,3 +373,21 @@ No screenshots: every window on screen was the owner's, so none go in the repo.
 - `dev/hs-switch.sh dev` had saved a config with the command-line hook still on as "stable",
   because the "ipc" switch ran first. It now leaves that line out; the owner's config was fixed.
 
+
+## Iteration 8: the first window comes to the front (v0.5.2, 2026-12-20)
+
+**Why:** windOh raised a layout's windows from back to front so the first one would end on top,
+but macOS keeps the windows of the app in use above windows that were only raised. When
+a layout stacked everything full screen, the app in use stayed in front instead of the window saved first.
+
+**What changed**
+- After raising, applying a layout focuses its first window that is open: from the picker, the
+  menu, a URL or a hotkey always; after a display change only when a window actually moved, so
+  a change that leaves everything in place doesn't take the keyboard away.
+- Sonnet's review: a layout step inside a chain and the settings window's Apply Now now raise
+  without focusing, so the chain's window and the settings window keep the keyboard. Undo,
+  actions, hover and keyboard mode don't raise, so they don't take focus either.
+
+**Checked on screen:** a stacking layout put the windows in exactly the saved order, with the first one in front and
+focused, and another layout then put every window back.
+
