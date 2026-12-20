@@ -11,12 +11,13 @@ const { Engine } = require('./hs/engine.js');
 const { UI } = require('./hs/ui.js');
 const { Actions } = require('./hs/actions.js');
 const { Palette } = require('./hs/palette.js');
+const { KeyboardMode } = require('./hs/keyboard.js');
 
 const HYPER = ['ctrl', 'alt', 'cmd'];
 const DEFAULT_HOTKEYS = {
   picker:  [HYPER, 'l'],
   palette: [HYPER, 'p'],
-  keyboard:[HYPER, 'space'],    // milestone 3
+  keyboard:[HYPER, 'space'],
   undo:    [HYPER, 'z'],
   save:    [HYPER, 's'],
   restore: [HYPER, 'r'],
@@ -43,6 +44,7 @@ const windOh = {
     this.engine = new Engine(this.store, this.ui);
     this.actions = new Actions(this);
     this.palette = new Palette(this);
+    this.keyboardMode = new KeyboardMode(this);
     this.store.onChange = () => { this.bindHotkeysFromConfig(); this.actions.bindHotkeys(); };
     this.store.watch();
     this.engine.start();
@@ -60,6 +62,7 @@ const windOh = {
     this.unbindHotkeys();
     try { hs.urlevent.bind('windoh', null); } catch (e) {}
     if (this.palette) { try { this.palette.close(); } catch (e) {} }
+    if (this.keyboardMode) { try { this.keyboardMode.exit(); } catch (e) {} }
     if (this.actions) { try { this.actions.stop(); } catch (e) {} }
     if (this.engine) { try { this.engine.stop(); } catch (e) {} }
     if (this.store) { try { this.store.unwatch(); } catch (e) {} }
@@ -86,6 +89,7 @@ const windOh = {
     const actions = {
       picker: () => this.ui.showPicker(),
       palette: () => this.palette.toggle(),
+      keyboard: () => { this.palette.close(); this.keyboardMode.toggle(); },
       undo: () => this.engine.undoLast(),
       save: () => this.ui.promptSave(),
       restore: () => this.engine.restoreLast(),
@@ -119,11 +123,12 @@ const windOh = {
   // hammerspoon2://windoh?action=apply&layout=Work
   //                      ?action=save&layout=Work   (an existing layout needs &mode=replace|merge)
   //                      ?action=run&name=Left%20Half
-  //                      ?action=undo   ?action=restore   ?action=palette
+  //                      ?action=undo   ?action=restore   ?action=palette   ?action=keyboard
   handleURL(p) {
     const a = (p.action || '').toLowerCase();
     if (a === 'run' && p.name) return this.actions.run(p.name);
     if (a === 'palette') return this.palette.open();
+    if (a === 'keyboard') return this.keyboardMode.enter();
     if (a === 'apply' && p.layout) return this.engine.apply(p.layout);
     if (a === 'save' && p.layout) {
       const exists = this.store.config.layouts.some(l => l.name === p.layout);

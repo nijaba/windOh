@@ -183,6 +183,7 @@ class UI {
       items.push({ title: 'Actions', disabled: true });
       items.push(...this.actionMenu(cfg.actions));
       items.push({ title: 'Show Palette', shortcut: shortcut(keys.palette), fn: () => this.spoon.palette.open() });
+      items.push({ title: 'Keyboard Mode', shortcut: shortcut(keys.keyboard), fn: () => hs.timer.doAfter(0.2, () => this.spoon.keyboardMode.enter()) });
       items.push({ title: '-' });
       items.push({ title: 'Layouts', disabled: true });
     }

@@ -53,6 +53,7 @@ function frameOf(id) {
 // first window ends on top, unless opts.raise === false.
 function applyMoves(moves, opts) {
   const o = opts || {};
+  const tol = o.exact ? 0.25 : 1;   // keyboard mode's 1 pt moves need exact
   const before = [];
   const todo = [];
   for (const m of moves) {
@@ -60,7 +61,7 @@ function applyMoves(moves, opts) {
     const cur = frameOf(m.id);
     if (!cur) continue;
     if (!originals.has(m.id)) originals.set(m.id, cur);
-    if (G.nearlyEqual(cur, m.frame, 1)) continue;
+    if (G.nearlyEqual(cur, m.frame, tol)) continue;
     before.push({ id: m.id, frame: cur });
     todo.push(m);
   }
@@ -80,7 +81,7 @@ function applyMoves(moves, opts) {
       todo.forEach((m, i) => {
         if (latest.get(m.id) !== tokens[i]) return;          // moved again since
         const cur = frameOf(m.id);
-        if (cur && !G.nearlyEqual(cur, m.frame, 1)) setFrame(m.id, m.frame);
+        if (cur && !G.nearlyEqual(cur, m.frame, tol)) setFrame(m.id, m.frame);
       });
     });
   }

@@ -2,17 +2,17 @@
 
 windOh is a Spoon for [Hammerspoon 2](https://www.hammerspoon.org/2) that saves your window
 layouts and puts them back when your displays change. Plug in a monitor, wake your Mac or
-undock it, and your windows go where you left them. More features are coming: grid actions,
-a keyboard mode and hover move/resize.
+undock it, and your windows go where you left them. It also has window actions and a keyboard
+mode. Hover move/resize is coming.
 
-Status: milestone 2 of 5 (layouts and actions).
+Status: milestone 3 of 5 (layouts, actions and keyboard mode).
 
 ## Install
 
 Install the Spoon once, from the Hammerspoon 2 Console:
 
 ```js
-hs.spoons.install('windOh', { source: 'nijaba/windOh', ref: 'v0.2' })
+hs.spoons.install('windOh', { source: 'nijaba/windOh', ref: 'v0.3' })
 ```
 
 Then load and start it in `~/.config/hammerspoon2/init.js`:
@@ -34,12 +34,11 @@ All hotkeys use ⌃⌥⌘ (Control, Option, Command) plus a key.
 | --- | --- |
 | ⌃⌥⌘ L | Find an action or layout |
 | ⌃⌥⌘ P | Open the palette |
+| ⌃⌥⌘ Space | Keyboard mode |
 | ⌃⌥⌘ S | Save layout: save where your windows are now |
 | ⌃⌥⌘ Z | Undo the last arrangement |
 | ⌃⌥⌘ R | Restore last arrangement |
 | ⌃⌥⌘ Esc | Stop windOh |
-
-⌃⌥⌘ Space is reserved for keyboard mode (milestone 3).
 
 To change a hotkey, add `keyboard.hotkeys` to the settings file. Each entry is
 `[modifiers, key]`; `null` turns a hotkey off. Stop can be moved but not removed.
@@ -111,6 +110,52 @@ A chain that reuses actions by name, one step per press:
   "steps": [ { "ref": "Left Half" }, { "ref": "Right Half" } ] }
 ```
 
+## Keyboard mode
+
+Press ⌃⌥⌘ Space (or choose Keyboard Mode in the menu, or open the `keyboard` link) to move the
+active window with the keyboard. A blue frame and a small badge show that it is on. Keys keep
+working until it ends: with Esc, a key it does not use (that key still reaches the app), a click,
+another window coming to the front, or a few seconds without a key. All moves in one session
+make a single undo step.
+
+| Keys | What they do |
+| --- | --- |
+| Arrows or H J K L | Plain arrows do what `arrows` says (default: move 50 pt, staying on the display) |
+| ⇧ + arrow | Move by the fine step (1 pt) |
+| ⌘ + arrow | Half, then quarter, then the next display that way |
+| ⌥ + arrow | Grow toward that edge |
+| ⌥⇧ + arrow | Shrink from that edge |
+| ⌃ + arrow | Move to the display that way |
+| ⌥⌘ + arrow | Move to that edge |
+| Return, Tab, Space | Fill Screen, Center, Revert |
+| Esc | End keyboard mode |
+| An action's `paletteKey` | Run that action |
+| ? | Show or hide the cheat sheet |
+
+![The cheat sheet](docs/images/m3-cheatsheet.png)
+
+Settings go in `keyboard` in the settings file:
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `step` | `50` | Points an arrow moves, grows or shrinks the window |
+| `fineStep` | `1` | Points with ⇧ held |
+| `timeoutSeconds` | `5` | End after this long without a key; `0` never |
+| `cheatSheet` | `true` | Show the key list under the badge |
+| `arrows` | `"move"` | Plain arrows: `move`, `moveFree` (may leave the display), `halves`, `edge`, `display` or `grow` |
+| `vim` | `true` | H J K L work as arrows |
+| `keys` | see below | Actions for `return`, `tab`, `space`, `escape`: an action name, `"exit"` or `null` |
+
+The default `keys` are Fill Screen, Center, Revert and `"exit"`. For example:
+
+```json
+"keyboard": {
+  "arrows": "halves",
+  "step": 100,
+  "keys": { "space": "Thirds", "return": "Fill Screen", "escape": "exit" }
+}
+```
+
 ## App rules
 
 Rules run an action on new windows. They are the `rules` list in the settings file:
@@ -160,6 +205,7 @@ hammerspoon2://windoh?action=save&layout=Work
 hammerspoon2://windoh?action=save&layout=Work&mode=merge
 hammerspoon2://windoh?action=run&name=Left%20Half
 hammerspoon2://windoh?action=palette
+hammerspoon2://windoh?action=keyboard
 hammerspoon2://windoh?action=undo
 hammerspoon2://windoh?action=restore
 ```

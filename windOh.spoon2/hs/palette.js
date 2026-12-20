@@ -52,7 +52,8 @@ class Palette {
   }
 
   open() {
-    this.close();                                  // never two palettes, never a stray modal
+    this.close();
+    if (this.spoon.keyboardMode) this.spoon.keyboardMode.exit();                                  // never two palettes, never a stray modal
     const id = sys.focusedId();
     if (id == null) { this.spoon.ui.alert('No window to act on'); return; }
     const win = hs.window.forID(id);
