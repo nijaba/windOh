@@ -149,3 +149,45 @@ No screenshots in this iteration: nothing visible was built yet, and the test wi
 - 141 unit tests. The on-screen rerun passed 27 of 27 plus 3 new palette checks (no leaked
   keys, closes on focus change, closes on a click outside). The owner's windows were restored
   exactly.
+
+## Iteration 4: milestone 3, keyboard mode (2026-12-20)
+
+![The keyboard mode cheat sheet](docs/images/m3-cheatsheet.png)
+
+**What changed**
+- ⌃⌥⌘Space (or the menu, or `hammerspoon2://windoh?action=keyboard`) starts keyboard mode.
+  A blue frame and a "Keyboard mode" badge appear on the active window, with the cheat sheet
+  beside it.
+- Keys:
+  - Arrows, and h j k l: move 50 pt, staying on the display. With ⇧: 1 pt.
+  - ⌘ + arrow: half; from a half on the other axis, a quarter; at that half already, the
+    opposite half of the display that way.
+  - ⌥ + arrow grows that side and ⌥⇧ + arrow shrinks it.
+  - ⌃ + arrow: the display that way. ⌥⌘ + arrow: that edge.
+  - Return / Tab / Space / Esc: Fill Screen / Center / Revert / done. Each can be set to any
+    action. Built-in versions stand in if the default actions were deleted.
+  - Any action's single key (its `paletteKey`) runs it. ? shows or hides the cheat sheet.
+- The mode stays on after each key. It ends with Esc, a key it doesn't use (that key still
+  reaches the app), a click, another window coming to the front, ⌃⌥⌘Space again, opening the
+  palette, or 5 s without a key.
+- All arrow moves in one session make one undo step.
+- `core/keyboard.js` (pure, unit-tested) maps keys to commands and works out frames and the
+  cheat sheet. It also validates the `keyboard` settings.
+- When the decision was mine (the guide doesn't say): the keys for each modifier, the 5 s
+  timeout, and that an unused key ends the mode and still reaches the app.
+
+**Bugs found on screen**
+- ⇧ + arrow didn't move the window: windows within 1 pt of their target were skipped as
+  "already there". Keyboard mode now asks for exact moves.
+- Directional display moves could jump to a display that's only diagonal (the built-in display
+  counted as "up" from the big one, because its centre sits higher). Keyboard mode now only
+  moves to a display that's really beside the window's display.
+- The cheat sheet cut off three descriptions and the badge's keyboard glyph rendered as a dash.
+  Shorter wording, a wider sheet, and no glyph.
+
+**Test run**
+- 175 unit tests (31 new for keyboard mode, written by Sonnet).
+- On screen, 29 of 29 keyboard checks with real keystrokes on TextEdit test windows: every
+  modifier, both displays, Return/Tab/action keys, one undo per session, ? toggling, and each
+  way of ending. The milestone 2 checks reran at 20 of 20.
+- The owner's 15 windows were restored exactly, and Hammerspoon is back on stable v0.2.
