@@ -3,10 +3,13 @@
 
 const G = require('../core/geometry.js');
 
+let moveSeq = 0;
+const latest = new Map();   // window id -> token of its newest move
+
 function plainRect(r) { return r ? { x: r.x, y: r.y, w: r.w, h: r.h } : null; }
 
 function screens() {
-  return hs.screen.all().map(s => ({ uuid: s.uuid, name: s.name, frame: plainRect(s.frame) }));
+  return hs.screen.all().map(s => ({ uuid: s.uuid, name: s.name, frame: plainRect(s.frame), full: plainRect(s.fullFrame) }));
 }
 
 function mainUuid() {
@@ -65,13 +68,17 @@ function applyMoves(moves, opts) {
       if (w) try { w.raise(); } catch (e) {}
     }
   }
+  // Remember the newest target per window: a later move cancels this move's second set.
+  const tokens = todo.map(m => { const t = ++moveSeq; latest.set(m.id, t); return t; });
+  if (latest.size > 500) latest.delete(latest.keys().next().value);
   if (todo.length && o.delay !== 0) {
     const after = o.after || ((s, fn) => hs.timer.doAfter(s, fn));
     after(o.delay || 0.4, () => {
-      for (const m of todo) {
+      todo.forEach((m, i) => {
+        if (latest.get(m.id) !== tokens[i]) return;          // moved again since
         const cur = frameOf(m.id);
         if (cur && !G.nearlyEqual(cur, m.frame, 1)) setFrame(m.id, m.frame);
-      }
+      });
     });
   }
   return before;
@@ -106,4 +113,9 @@ function unhide(pids) {
   }
 }
 
-module.exports = { plainRect, screens, mainUuid, windows, setFrame, frameOf, applyMoves, bundleRunning, launch, hideOthers, unhide };
+function focusedId() {
+  const w = hs.window.focusedWindow();
+  return w ? w.id : null;
+}
+
+module.exports = { focusedId, plainRect, screens, mainUuid, windows, setFrame, frameOf, applyMoves, bundleRunning, launch, hideOthers, unhide };

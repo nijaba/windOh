@@ -2,6 +2,7 @@
 'use strict';
 
 const C = require('../core/config.js');
+const A = require('../core/actions.js');
 const { displaySetKey } = require('../core/screens.js');
 const sys = require('./system.js');
 
@@ -17,6 +18,18 @@ function hotkeyText(spec) {
 // A menu item shortcut, spelled out as hs.menubar expects: {mods, key}.
 function shortcut(spec) {
   return spec ? { mods: spec[0], key: spec[1] } : undefined;
+}
+
+function describeAction(a) {
+  switch (a.type) {
+    case 'grid': return 'Grid ' + a.cols + '×' + a.rows;
+    case 'chain': return { all: 'Chain', loop: 'Chain, one step each time', loopPerWindow: 'Chain, one step each time per window' }[a.mode || 'all'];
+    case 'folder': return 'Chained folder';
+    case 'center': return a.mode === 'macos' ? 'Centre (macOS)' : 'Centre';
+    case 'display': return 'Move to another display';
+    case 'layout': return 'Layout ' + a.layout;
+    default: return a.type.charAt(0).toUpperCase() + a.type.slice(1);
+  }
 }
 
 class UI {
@@ -98,23 +111,46 @@ class UI {
 
   // ---- picker -----------------------------------------------------------------------------
 
-  choices() {
-    const out = this.store.config.layouts.map(l => ({ text: l.name, subText: 'Apply layout · ' + l.windows.length + ' windows', kind: 'apply', name: l.name }));
-    out.push({ text: 'Restore last arrangement', subText: 'Put windows back where they were on these displays', kind: 'restore' });
-    out.push({ text: 'Undo', subText: this.engine.undo.peek() ? 'Undo ' + this.engine.undo.peek().label : 'Nothing to undo', kind: 'undo' });
-    out.push({ text: 'Save layout…', subText: 'Save where your windows are now', kind: 'save' });
+  choices(folder) {
+    const keys = this.spoon.hotkeySpecs();
+    const out = [];
+    const list = folder ? folder.actions : this.store.config.actions;
+    for (const { action: x, path } of A.flatten(list, folder ? [folder.name] : [])) {
+      if (x.type === 'folder' && !x.chain) continue;
+      const where = path.length ? path.join(' › ') + ' · ' : '';
+      const hk = x.hotkey ? '  ' + hotkeyText(x.hotkey) : '';
+      out.push({ text: x.name, subText: where + describeAction(x) + hk, kind: 'action', name: x.name, winId: this.pickerWin });
+    }
+    if (folder) return out;
+    for (const l of this.store.config.layouts) out.push({ text: l.name, subText: 'Layout · ' + l.windows.length + ' windows', kind: 'apply', name: l.name });
+    out.push({ text: 'Restore last arrangement', subText: 'Put windows back where they were on these displays  ' + hotkeyText(keys.restore), kind: 'restore' });
+    out.push({ text: 'Undo', subText: (this.engine.undo.peek() ? 'Undo ' + this.engine.undo.peek().label : 'Nothing to undo') + '  ' + hotkeyText(keys.undo), kind: 'undo' });
+    out.push({ text: 'Save layout…', subText: 'Save where your windows are now  ' + hotkeyText(keys.save), kind: 'save' });
     return out;
   }
 
-  showPicker() {
+  // The finder: actions, layouts and a few commands; with {folder}, only that folder's actions.
+  showPicker(opts) {
+    const o = opts || {};
+    this.pickerWin = sys.focusedId();      // act on the window that was in front
     if (!this.chooser) {
       this.chooser = hs.chooser.create();
-      this.chooser.placeholder = 'Layouts and actions';
       this.chooser.onSelect = c => { if (c) this.spoon.perform(c); };
     }
-    this.chooser.setChoices(this.choices());
+    this.chooser.placeholder = o.folder ? o.folder.name : 'Actions and layouts';
+    this.chooser.setChoices(this.choices(o.folder));
     this.chooser.query = '';
     this.chooser.show();
+  }
+
+  actionMenu(list) {
+    const items = [];
+    for (const x of list || []) {
+      if (!x || A.isHidden(x)) continue;
+      if (x.type === 'folder' && !x.chain) { items.push({ title: x.name, menu: this.actionMenu(x.actions) }); continue; }
+      items.push({ title: x.name, shortcut: shortcut(x.hotkey), fn: () => this.spoon.actions.run(x.name, this.menuWin) });
+    }
+    return items;
   }
 
   // ---- menu bar ---------------------------------------------------------------------------
@@ -140,8 +176,16 @@ class UI {
     const setKey = displaySetKey(scr);
     const n = scr.length;
     const items = [];
+    this.menuWin = sys.focusedId();
     if (this.store.error) items.push({ title: '⚠︎ Settings file has an error: nothing is saved', disabled: true, tooltip: this.store.error });
 
+    if ((cfg.actions || []).length) {
+      items.push({ title: 'Actions', disabled: true });
+      items.push(...this.actionMenu(cfg.actions));
+      items.push({ title: 'Show Palette', shortcut: shortcut(keys.palette), fn: () => this.spoon.palette.open() });
+      items.push({ title: '-' });
+      items.push({ title: 'Layouts', disabled: true });
+    }
     const forSet = cfg.auto.sets[setKey];
     const forCount = cfg.auto.counts[String(n)];
     if (!cfg.layouts.length) items.push({ title: 'No layouts yet', disabled: true });
@@ -170,7 +214,7 @@ class UI {
     const u = this.engine.undo.peek();
     items.push({ title: u ? 'Undo ' + u.label : 'Undo', disabled: !u, shortcut: shortcut(keys.undo), fn: () => this.engine.undoLast() });
     items.push({ title: 'Restore Last Arrangement', shortcut: shortcut(keys.restore), fn: () => this.engine.restoreLast() });
-    items.push({ title: 'Find Layout…', shortcut: shortcut(keys.picker), fn: () => this.showPicker() });
+    items.push({ title: 'Find Action or Layout…', shortcut: shortcut(keys.picker), fn: () => this.showPicker() });
     items.push({ title: '-' });
     items.push({ title: 'Arrange Automatically', checked: !!cfg.options.autoApply, fn: () => this.store.edit(c => { c.options.autoApply = !c.options.autoApply; }) });
     items.push({ title: 'Open Settings File', fn: () => hs.urlevent.openURL(hs.fs.urlFromPath(this.store.path)) });
