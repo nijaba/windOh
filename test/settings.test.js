@@ -628,5 +628,5 @@ test('pageData: passes extra fields and has safe fallbacks', () => {
 });
 
 test('SECTIONS lists the editable sections', () => {
-  assert.deepEqual(S.SECTIONS, ['options', 'actions', 'layouts', 'auto', 'keyboard', 'hover', 'rules']);
+  assert.deepEqual(S.SECTIONS, ['options', 'actions', 'layouts', 'auto', 'keyboard', 'hover', 'rules', 'extras']);
 });

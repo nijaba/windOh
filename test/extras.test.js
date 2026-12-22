@@ -1,0 +1,274 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const X = require('../windOh.spoon2/core/extras.js');
+const C = require('../windOh.spoon2/core/config.js');
+const S = require('../windOh.spoon2/core/settings.js');
+
+const HYPER = ['ctrl', 'alt', 'cmd'];
+const K = S.kit();
+const users = (config, spec) => K.comboUsers(config, spec, S.DEFAULT_HOTKEYS, S.HOTKEY_LABELS, X.CATALOG);
+const parse = extras => C.parseConfig(JSON.stringify({ extras }));
+
+test('extras: every one is pinned to a full commit and is off by default', () => {
+  for (const x of X.CATALOG) {
+    assert.match(x.ref, /^[0-9a-f]{40}$/, x.name);
+    assert.match(x.source, /^[\w-]+\/[\w-]+$/);
+    assert.ok(x.author && x.title && x.about);
+    assert.equal(X.isEnabled(C.defaultConfig(), x.name), false);
+    assert.equal(X.sourceURL(x), 'https://github.com/' + x.source + '/tree/' + x.ref + '/' + x.name + '.spoon2');
+  }
+});
+
+test('extras: default options pass their own checks', () => {
+  const all = {};
+  for (const x of X.CATALOG) { all[x.name] = Object.assign({ enabled: true }, X.values({}, x)); if (x.hotkey) all[x.name].hotkey = x.hotkey.def; }
+  assert.equal(X.extrasProblem(all), null);
+});
+
+test('extras: default shortcuts are free and differ from each other', () => {
+  const config = C.defaultConfig();
+  for (const x of X.CATALOG) config.extras[x.name] = { enabled: true };
+  for (const x of X.CATALOG.filter(e => e.hotkey)) assert.deepEqual(users(config, x.hotkey.def).map(u => u.name), [x.name]);
+});
+
+test('extras: values and shortcut come from the file, else the defaults', () => {
+  const fb = X.find('FocusBorder');
+  const config = { extras: { FocusBorder: { width: 9 } } };
+  assert.deepEqual(X.values(config, fb), { color: '#00D933', width: 9, radius: 16 });
+  assert.deepEqual(X.hotkeyOf(config, fb), [HYPER, 'b']);
+  assert.equal(X.hotkeyOf({ extras: { FocusBorder: { hotkey: null } } }, fb), null);
+  assert.equal(X.hotkeyOf({}, X.find('ConfigReloader')), null);
+  X.values({}, X.find('MouseCircle')).colors.push('x');
+  assert.equal(X.find('MouseCircle').options[0].def.length, 3, 'the defaults are not shared');
+});
+
+test('extras: a file without them gets an empty section', () => {
+  const r = C.parseConfig('{}');
+  assert.ok(r.ok);
+  assert.deepEqual(r.config.extras, {});
+});
+
+test('extras: wrong values are refused and named', () => {
+  const bad = [
+    [[], '"extras" must be an object'],
+    [{ FocusBorder: true }, '"extras.FocusBorder" must be an object'],
+    [{ FocusBorder: { enabled: 'yes' } }, '.enabled" must be true or false'],
+    [{ FocusBorder: { color: 'red' } }, '.color" must be a color'],
+    [{ FocusBorder: { width: 0 } }, '.width" must be a number from 1 to 30'],
+    [{ MouseCircle: { colors: [] } }, '.colors" must be a list'],
+    [{ MouseCircle: { dimAlpha: '1' } }, '.dimAlpha" must be a number'],
+    [{ MouseCircle: { hotkey: [['hyper'], 'm'] } }, '.hotkey" must look like'],
+    [{ ConfigReloader: { debounce: 0 } }, '.debounce" must be a number from 0.5'],
+  ];
+  for (const [extras, text] of bad) {
+    const r = parse(extras);
+    assert.equal(r.ok, false, JSON.stringify(extras));
+    assert.ok(r.error.includes(text), r.error);
+  }
+});
+
+test('extras: unknown extras and unknown keys are kept', () => {
+  const extras = { Later: { enabled: true }, FocusBorder: { note: 'mine' } };
+  assert.deepEqual(parse(extras).config.extras, extras);
+});
+
+test('comboUsers: an extra counts only while it is on, with its own or default shortcut', () => {
+  const at = e => users(Object.assign(C.defaultConfig(), { extras: { MouseCircle: e } }), [HYPER, 'm']);
+  assert.deepEqual(at({ enabled: true }), [{ kind: 'extra', name: 'MouseCircle', label: 'Find the pointer' }]);
+  assert.deepEqual(at({ enabled: false }), []);
+  assert.deepEqual(at({ enabled: true, hotkey: null }), []);
+  assert.deepEqual(at({ enabled: true, hotkey: [HYPER, 'x'] }), []);
+});
+
+test('onlyOurInstalls: true only when every path is in a Spoon just installed', () => {
+  const f = X.onlyOurInstalls;
+  assert.equal(f(['Spoons/FocusBorder/init.js'], ['FocusBorder']), true);
+  assert.equal(f(['Spoons/FocusBorder.spoon2/init.js'], ['FocusBorder']), true);
+  assert.equal(f(['Spoons/FocusBorder/init.js', 'init.js'], ['FocusBorder']), false);
+  assert.equal(f(['Spoons/FocusBorder2/init.js'], ['FocusBorder']), false);
+  assert.equal(f(['Spoons/FocusBorder/init.js'], []), false);
+  assert.equal(f([], ['FocusBorder']), false);
+});
+
+// ---- hs/extras.js with a stand-in for Hammerspoon ------------------------------------------
+
+function world(extras, opts) {
+  const o = opts || {};
+  const log = [];
+  const bound = [];
+  const spoon = name => ({ start() { log.push(name + ' start'); }, stop() { log.push(name + ' stop'); }, refresh() { log.push(name + ' refresh'); }, show() { log.push(name + ' show'); } });
+  const disk = new Set(o.installed || []);
+  let finish;
+  const loaded = {};
+  global.hs = {
+    timer: { doAfter: (s, fn) => { fn(); return { stop() {} }; } },
+    hotkey: { bind: (mods, key, fn) => { const hk = { key, fn, destroy() { bound.splice(bound.indexOf(hk), 1); } }; bound.push(hk); return hk; } },
+    spoons: Object.assign(loaded, {
+      load(name) {
+        if (!disk.has(name)) throw Object.assign(new Error('not installed'), { code: 'ENOTINSTALLED' });
+        return loaded[name] || (loaded[name] = spoon(name));
+      },
+      install(name, how) {
+        log.push(name + ' install ' + how.source + ' ' + how.ref.length);
+        return new Promise((res, rej) => { finish = err => { if (err) rej(err); else { disk.add(name); res({}); } return new Promise(r => setImmediate(r)); }; });
+      },
+    }),
+  };
+  if (o.users) for (const n of o.users) loaded[n] = spoon(n);
+  delete require.cache[require.resolve('../windOh.spoon2/hs/extras.js')];
+  const { Extras } = require('../windOh.spoon2/hs/extras.js');
+  const windOh = { store: { config: Object.assign(C.defaultConfig(), { extras }) }, settings: { recording: false, refreshExtras() { log.push('tell'); } } };
+  const ex = new Extras(windOh);
+  return { again: () => new Extras(windOh), ex, log, bound, windOh, loaded, finish: e => finish(e), config: windOh.store.config, take: () => log.splice(0).filter(l => l !== 'tell') };
+}
+
+test('Extras: nothing is loaded or downloaded while everything is off', () => {
+  const w = world({}, { installed: ['FocusBorder'] });
+  w.ex.start();
+  assert.deepEqual(w.take(), []);
+  assert.deepEqual(w.bound, []);
+});
+
+test('Extras: turning one on downloads it once, sets it up and starts it', async () => {
+  const w = world({ FocusBorder: { enabled: true, width: 7 } });
+  w.ex.start();
+  w.ex.sync();
+  assert.deepEqual(w.take(), ['FocusBorder install cmsj/Spoons2 40']);
+  assert.equal(w.ex.status.FocusBorder.state, 'installing');
+  await w.finish();
+  assert.deepEqual(w.take(), ['FocusBorder start']);
+  assert.equal(w.loaded.FocusBorder.width, 7);
+  assert.equal(w.ex.status.FocusBorder.state, 'on');
+  w.config.extras.FocusBorder.width = 8;
+  w.ex.sync();
+  assert.deepEqual(w.take(), ['FocusBorder refresh']);
+  assert.equal(w.loaded.FocusBorder.width, 8);
+  w.config.extras.FocusBorder.enabled = false;
+  w.ex.sync();
+  assert.deepEqual(w.take(), ['FocusBorder stop']);
+  assert.deepEqual(w.bound, []);
+});
+
+test('Extras: turned off, or windOh stopped, while downloading: it does not start', async () => {
+  const w = world({ FocusBorder: { enabled: true } });
+  w.ex.start();
+  w.config.extras.FocusBorder.enabled = false;
+  w.ex.sync();
+  await w.finish();
+  assert.deepEqual(w.take(), ['FocusBorder install cmsj/Spoons2 40']);
+  const v = world({ FocusBorder: { enabled: true } });
+  v.ex.start();
+  v.ex.stop();
+  await v.finish();
+  assert.deepEqual(v.take(), ['FocusBorder install cmsj/Spoons2 40']);
+});
+
+test('Extras: a failed download is reported, and tried again only when asked', async () => {
+  const w = world({ FocusBorder: { enabled: true } });
+  w.ex.start();
+  await w.finish(new Error('no network'));
+  assert.deepEqual(w.ex.status.FocusBorder, { state: 'error', error: 'no network' });
+  w.ex.sync();
+  assert.equal(w.take().length, 1);
+  w.ex.retry('FocusBorder');
+  assert.equal(w.ex.status.FocusBorder.state, 'installing');
+});
+
+test('Extras: a Spoon the user\'s init.js loaded is left alone', () => {
+  const w = world({ FocusBorder: { enabled: true, width: 9 } }, { users: ['FocusBorder'], installed: ['FocusBorder'] });
+  w.ex.start();
+  assert.equal(w.ex.status.FocusBorder.state, 'yours');
+  w.ex.pause('FocusBorder'); w.ex.resume('FocusBorder'); w.ex.stop();
+  assert.deepEqual(w.take(), []);
+  assert.equal(w.loaded.FocusBorder.width, undefined);
+  assert.deepEqual(w.bound, []);
+});
+
+test('Extras: the shortcut hides and shows the border; keyboard mode does not undo that', () => {
+  const w = world({ FocusBorder: { enabled: true } }, { installed: ['FocusBorder'] });
+  w.ex.start();
+  w.ex.pause('FocusBorder'); w.ex.resume('FocusBorder');
+  assert.deepEqual(w.take(), ['FocusBorder start', 'FocusBorder stop', 'FocusBorder start']);
+  w.bound[0].fn();
+  w.ex.pause('FocusBorder'); w.ex.resume('FocusBorder'); w.ex.sync();
+  assert.deepEqual(w.take(), ['FocusBorder stop']);
+  w.bound[0].fn();
+  assert.deepEqual(w.take(), ['FocusBorder start']);
+});
+
+test('Extras: a shortcut in use elsewhere is not bound, and says by what', () => {
+  const w = world({ FocusBorder: { enabled: true, hotkey: [HYPER, 'z'] }, MouseCircle: { enabled: true } }, { installed: ['FocusBorder', 'MouseCircle'] });
+  w.ex.start();
+  assert.equal(w.ex.status.FocusBorder.clash, 'Undo');
+  assert.deepEqual(w.bound.map(b => b.key), ['m']);
+  w.config.extras.FocusBorder.hotkey = [HYPER, 'm'];
+  w.ex.sync();
+  assert.equal(w.ex.status.FocusBorder.clash, undefined);
+  assert.equal(w.ex.status.MouseCircle.clash, 'Show or hide the border');
+  assert.equal(w.bound.length, 1);
+});
+
+test('Extras: no shortcuts while the settings window records one', () => {
+  const w = world({ MouseCircle: { enabled: true } }, { installed: ['MouseCircle'] });
+  w.windOh.settings.recording = true;
+  w.ex.start();
+  assert.deepEqual(w.bound, []);
+});
+
+test('Extras: stop ends everything, and start brings it back', () => {
+  const w = world({ FocusBorder: { enabled: true } }, { installed: ['FocusBorder'] });
+  w.ex.start(); w.ex.stop();
+  assert.deepEqual(w.take(), ['FocusBorder start', 'FocusBorder stop']);
+  assert.deepEqual(w.bound, []);
+  w.ex.start();
+  assert.deepEqual(w.take(), ['FocusBorder start'], 'still known as windOh\'s own');
+});
+
+test('Extras: ConfigReloader ignores what windOh itself just installed', async () => {
+  const w = world({ ConfigReloader: { enabled: true } }, { installed: ['ConfigReloader'] });
+  w.ex.start();
+  const ask = w.loaded.ConfigReloader.onReload;
+  assert.equal(ask(['Spoons/FocusBorder/init.js']), true);
+  w.config.extras.FocusBorder = { enabled: true };
+  w.ex.sync();
+  assert.equal(ask(['Spoons/FocusBorder/init.js']), false, 'while it downloads');
+  await w.finish();
+  assert.equal(ask(['Spoons/FocusBorder/init.js']), false);
+  assert.equal(ask(['Spoons/FocusBorder/init.js', 'init.js']), true);
+  const now = Date.now;
+  Date.now = () => now() + 60000;
+  try { assert.equal(ask(['Spoons/FocusBorder/init.js']), true); } finally { Date.now = now; }
+});
+
+test('Extras: windOh restarted while one downloads: one download, no error', async () => {
+  const w = world({ FocusBorder: { enabled: true } });
+  w.ex.start(); w.ex.stop();
+  const second = w.again();
+  second.start();
+  await w.finish();
+  assert.deepEqual(w.take(), ['FocusBorder install cmsj/Spoons2 40', 'FocusBorder start']);
+  assert.equal(second.status.FocusBorder.state, 'on');
+  assert.equal(w.ex.status.FocusBorder.state, 'off');
+});
+
+test('Extras: a start that fails partway is cleaned up, so Try Again starts afresh', () => {
+  const w = world({ FocusBorder: { enabled: true } }, { installed: ['FocusBorder'] });
+  const load = global.hs.spoons.load;
+  let broken = true;
+  global.hs.spoons.load = name => { const sp = load(name); const start = sp.start; sp.start = () => { if (broken) throw new Error('no canvas'); start(); }; return sp; };
+  w.ex.start();
+  assert.deepEqual(w.take(), ['FocusBorder stop']);
+  assert.equal(w.ex.status.FocusBorder.error, 'no canvas');
+  broken = false;
+  w.ex.retry('FocusBorder');
+  assert.deepEqual(w.take(), ['FocusBorder start']);
+  assert.equal(w.ex.status.FocusBorder.state, 'on');
+});
+
+test('Extras: one that is not running does not keep its shortcut from another', () => {
+  const w = world({ FocusBorder: { enabled: true }, MouseCircle: { enabled: true, hotkey: [HYPER, 'b'] } }, { users: ['FocusBorder'], installed: ['FocusBorder', 'MouseCircle'] });
+  w.ex.start();
+  assert.equal(w.ex.status.MouseCircle.clash, undefined);
+  assert.equal(w.bound.length, 1);
+});

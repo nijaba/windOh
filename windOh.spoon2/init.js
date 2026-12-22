@@ -13,6 +13,7 @@ const { Actions } = require('./hs/actions.js');
 const { Palette } = require('./hs/palette.js');
 const { KeyboardMode } = require('./hs/keyboard.js');
 const { Hover } = require('./hs/hover.js');
+const { Extras } = require('./hs/extras.js');
 const { SettingsWindow } = require('./hs/settings.js');
 const { DEFAULT_HOTKEYS } = require('./core/settings.js');
 
@@ -39,14 +40,17 @@ const windOh = {
     this.palette = new Palette(this);
     this.keyboardMode = new KeyboardMode(this);
     this.hover = new Hover(this);
+    this.extras = new Extras(this);
     this.store.onChange = () => {
       if (!this.settings.recording) { this.bindHotkeysFromConfig(); this.actions.bindHotkeys(); }
+      this.extras.sync();
       this.settings.refresh();
     };
     this.store.watch();
     this.engine.start();
     this.actions.start();
     this.hover.start();
+    this.extras.start();
     if (this.store.config.options.menuBar !== false) this.ui.startMenu();
     this.bindHotkeysFromConfig();
     hs.urlevent.bind('windoh', (name, params) => this.handleURL(params || {}));
@@ -62,6 +66,7 @@ const windOh = {
     this.unbindHotkeys();
     try { hs.urlevent.bind('windoh', null); } catch (e) {}
     if (this.settings) { try { this.settings.close(); } catch (e) {} }
+    if (this.extras) { try { this.extras.stop(); } catch (e) {} }
     if (this.palette) { try { this.palette.close(); } catch (e) {} }
     if (this.keyboardMode) { try { this.keyboardMode.exit(); } catch (e) {} }
     if (this.hover) { try { this.hover.stop(); } catch (e) {} }
@@ -125,7 +130,7 @@ const windOh = {
   //                      ?action=save&layout=Work   (an existing layout needs &mode=replace|merge)
   //                      ?action=run&name=Left%20Half
   //                      ?action=undo   ?action=restore   ?action=palette   ?action=keyboard
-  //                      ?action=settings[&tab=general|actions|layouts|keyboard|hover|rules]
+  //                      ?action=settings[&tab=general|actions|layouts|keyboard|hover|rules|extras]
   handleURL(p) {
     const a = (p.action || '').toLowerCase();
     if (a === 'run' && p.name) return this.actions.run(p.name);

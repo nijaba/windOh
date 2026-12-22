@@ -1,9 +1,10 @@
-// core/config.js: the one JSON config file (options, actions, layouts, rules, keyboard, hover).
+// core/config.js: the one JSON config file (options, actions, layouts, rules, keyboard, hover, extras).
 // No Hammerspoon calls. A file that can't be parsed is never overwritten: parseConfig reports the
 // error and the caller keeps the file read-only until it parses again.
 'use strict';
 
 const A = require('./actions.js');
+const X = require('./extras.js');
 
 const DEFAULT_OPTIONS = {
   autoApply: true,              // apply layouts when the display set changes
@@ -30,6 +31,7 @@ function defaultConfig() {
     rules: [],
     keyboard: {},
     hover: {},
+    extras: {},
   };
 }
 
@@ -89,6 +91,8 @@ function parseConfig(text) {
   if (hkp) return { ok: false, error: hkp };
   const hp = require('./hover.js').hoverProblem(c.hover);
   if (hp) return { ok: false, error: hp };
+  const xp = X.extrasProblem(raw.extras);
+  if (xp) return { ok: false, error: xp };
   const rp = A.rulesProblem(c.rules, c.actions);
   if (rp) return { ok: false, error: rp };
   // Files from before actions existed get the starter actions once.

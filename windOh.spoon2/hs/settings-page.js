@@ -24,7 +24,7 @@ nav svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-wi
 main { flex: 1; overflow: auto; padding: 16px 22px 22px; }
 footer { display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 5px 14px; border-top: 1px solid var(--sep, #8884);
   font-size: 12px; color: var(--sub, GrayText); }
-footer .err { color: #e5484d; }
+.err { color: #e5484d; }
 footer .ok { color: var(--sub, GrayText); }
 .banner { background: #e5484d22; border: 1px solid #e5484d66; border-radius: 8px; padding: 10px 12px; margin-bottom: 14px; }
 .banner b { display: block; margin-bottom: 4px; }
@@ -82,6 +82,11 @@ table.rules input[type=number] { width: 56px; }
 table.rules select { max-width: 160px; }
 .steps .step { display: flex; align-items: center; gap: 6px; padding: 3px 0; }
 .steps .step .i { width: 18px; color: var(--sub, GrayText); text-align: right; }
+input[type=color] { width: 44px; height: 24px; padding: 0 2px; margin-left: 4px; }
+.row .hint.err { color: #e5484d; }
+.extra { margin-bottom: 14px; }
+.row span.l { flex: 1; }
+.about { color: var(--sub, GrayText); font-size: 12px; }
 fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 `;
 
@@ -92,12 +97,13 @@ const ICONS = {
   keyboard: '<svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 10h.01M9.5 10h.01M13 10h.01M16.5 10h.01M7.5 14h9"/></svg>',
   hover: '<svg viewBox="0 0 24 24"><path d="M6 3.5l11 8.2-4.6.9 2.8 5.6-2.3 1.2-2.8-5.7L6 17z"/></svg>',
   rules: '<svg viewBox="0 0 24 24"><path d="M9 7h11M9 12h11M9 17h11"/><path d="M3.5 7l1.2 1.2L7 6M3.5 12l1.2 1.2L7 11M3.5 17l1.2 1.2L7 16"/></svg>',
+  extras: '<svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/><path d="M17 4v6M14 7h6"/></svg>',
 };
 
 // ---- the page script (runs in the web view) ------------------------------------------------
 /* eslint-disable no-undef */
 function pageMain(K, ICONS) {
-  const TABS = [['general', 'General'], ['actions', 'Actions'], ['layouts', 'Layouts'], ['keyboard', 'Keyboard'], ['hover', 'Hover'], ['rules', 'App Rules']];
+  const TABS = [['general', 'General'], ['actions', 'Actions'], ['layouts', 'Layouts'], ['keyboard', 'Keyboard'], ['hover', 'Hover'], ['rules', 'App Rules'], ['extras', 'Extras']];
   const st = { tab: 'general', data: null, cfg: null, action: null, layout: null, open: {}, status: '', statusErr: false, recording: null, newLayout: '', newRuleApp: '' };
   const clone = v => JSON.parse(JSON.stringify(v));
   const $ = s => document.querySelector(s);
@@ -234,7 +240,7 @@ function pageMain(K, ICONS) {
       const spec = [mods, k];
       const bad = K.comboProblem(spec);
       if (bad) { setStatus(K.comboText(spec) + ': ' + bad, true); return; }
-      const users = K.comboUsers(st.cfg, spec, st.data.defaults.hotkeys, st.data.defaults.hotkeyLabels)
+      const users = K.comboUsers(st.cfg, spec, st.data.defaults.hotkeys, st.data.defaults.hotkeyLabels, st.data.defaults.extras)
         .filter(u => !(o.self && u.kind === o.self.kind && u.name === o.self.name));
       if (users.length) { setStatus(K.comboText(spec) + ' is already used by ' + users.map(u => '"' + u.label + '"').join(', ') + '. Try another.', true); return; }
       stop();
@@ -708,6 +714,63 @@ function pageMain(K, ICONS) {
     ];
   }
 
+  // ---- Extras -----------------------------------------------------------------------------
+  // What an extra is doing. These two are also redrawn alone, when only that changed.
+  function extraState(x) {
+    const s = st.data.extras[x.name] || {};
+    const e = (st.cfg.extras && st.cfg.extras[x.name]) || {};
+    if (e.enabled !== true) return null;
+    const row = (...c) => h('div', { class: 'row', style: 'border-bottom:1px solid var(--sep, #8883)' }, c);
+    if (s.state === 'installing') return row(h('span', { class: 'muted' }, 'Downloading…'));
+    if (s.state === 'yours') return row(h('span', { class: 'muted' }, 'Your init.js already loads this Spoon, so windOh leaves it alone. The settings here are not used.'));
+    if (s.state === 'error') return row(h('span', { class: 'err l' }, 'Not running: ' + s.error), h('button', { class: 'b', onclick: () => runHost({ what: 'extraRetry', name: x.name }, '') }, 'Try Again'));
+    return null;
+  }
+
+  function extraClash(x) {
+    const s = st.data.extras[x.name] || {};
+    const e = (st.cfg.extras && st.cfg.extras[x.name]) || {};
+    if (!s.clash) return null;
+    return h('span', { class: 'hint err' }, 'Not active: ' + K.comboText(e.hotkey !== undefined ? e.hotkey : x.hotkey.def) + ' is used by "' + s.clash + '". Pick another.');
+  }
+
+  // Spoons by other authors; the list and their options come from core/extras.js.
+  function extras() {
+    const all = st.cfg.extras || (st.cfg.extras = {});
+    const save = t => commit(['extras'], t);
+    const one = x => {
+      const e = all[x.name] || {};
+      const on = e.enabled === true;
+      const id = 'x-' + x.name;
+      const set = k => v => { const n = Object.assign({}, e); if (v === undefined) delete n[k]; else n[k] = v; all[x.name] = n; save(); };
+      const get = o => e[o.key] !== undefined ? e[o.key] : o.def;
+      const color = (key, value, change) => h('input', { type: 'color', id: nid(key), value, onchange: ev => change(ev.target.value.toUpperCase()) });
+      const field = o => {
+        const key = id + '-' + o.key;
+        if (o.kind === 'number') return num(key, o.label, o.hint, () => get(o), set(o.key), { min: o.min, max: o.max, step: o.step, unit: o.unit });
+        const colors = o.kind === 'color' ? color(key, get(o), set(o.key))
+          : get(o).map((c, i) => color(key + '-' + i, c, v => set(o.key)(get(o).map((old, j) => j === i ? v : old))));
+        return h('div', { class: 'row' }, h('label', { class: 'l', for: nid(o.kind === 'color' ? key : key + '-0') }, o.label), colors);
+      };
+      const spec = x.hotkey && (e.hotkey !== undefined ? e.hotkey : x.hotkey.def);
+      return h('div', { class: 'extra' }, group('',
+        check(id, x.title, x.about, () => on, v => { all[x.name] = Object.assign({}, e, { enabled: v }); save(v ? 'Turned on' : 'Turned off'); }),
+        h('div', { id: nid(id + '-state') }, extraState(x)),
+        on ? [
+          x.hotkey ? h('div', { class: 'row' }, h('label', { class: 'l' }, x.hotkey.label, h('span', { id: nid(id + '-clash') }, extraClash(x))),
+            recorder(id + '-hotkey', () => spec, v => set('hotkey')(K.sameCombo(v, x.hotkey.def) ? undefined : v), { self: { kind: 'extra', name: x.name } }),
+            h('button', { class: 'b icon', title: 'Back to the default', disabled: readOnly() || e.hotkey === undefined, onclick: () => set('hotkey')(undefined) }, '↺')) : null,
+          x.options.map(field),
+        ] : null,
+        h('div', { class: 'row' }, h('span', { class: 'l about' }, x.name + ' by ' + x.author),
+          h('button', { class: 'b', title: 'Open its source on GitHub', onclick: () => send('run', { what: 'extraSource', name: x.name }) }, 'Source'))));
+    };
+    return [
+      h('p', { class: 'muted', style: 'margin-top:0' }, 'Add-ons by other authors. Turning one on downloads it from GitHub the first time, at a version checked for windOh; a copy you already installed is used as it is. It then runs with the same permissions as Hammerspoon.'),
+      st.data.defaults.extras.map(one),
+    ];
+  }
+
   // ---- frame ------------------------------------------------------------------------------
   function renderFooter() {
     const f = $('footer');
@@ -721,7 +784,7 @@ function pageMain(K, ICONS) {
     const scroll = $('main') ? $('main').scrollTop : 0;
     const nav = h('nav', { role: 'tablist' }, TABS.map(([k, t]) => h('button', { class: k === st.tab ? 'on' : '', role: 'tab', id: 'tab-' + k, 'aria-selected': k === st.tab ? 'true' : 'false',
       onclick: () => { if (st.tab !== k) { st.tab = k; setStatus('', false); render(); $('main').scrollTop = 0; } } }, h('span', { html: ICONS[k] }), t)));
-    const views = { general, actions, layouts, keyboard, hover, rules };
+    const views = { general, actions, layouts, keyboard, hover, rules, extras };
     const banner = st.data.error ? h('div', { class: 'banner' }, h('b', {}, 'The settings file has an error, so nothing can be changed here until it is fixed.'),
       h('code', {}, st.data.error), h('div', { style: 'margin-top:8px' }, h('button', { class: 'b', onclick: () => send('run', { what: 'openFile' }) }, 'Open Settings File'))) : null;
     const main = h('main', {}, banner, h('fieldset', { disabled: readOnly() }, views[st.tab]()));
@@ -738,13 +801,25 @@ function pageMain(K, ICONS) {
     if (data.error) setStatus('', false);
     render();
   };
+  // Called when only what the extras are doing changed.
+  window.windOhExtras = status => {
+    if (!st.data) return;
+    st.data.extras = status;
+    if (st.tab !== 'extras') return;
+    for (const x of st.data.defaults.extras) {
+      for (const [part, draw] of [['state', extraState], ['clash', extraClash]]) {
+        const el = document.getElementById(nid('x-' + x.name + '-' + part));
+        if (el) el.replaceChildren(...[draw(x)].filter(Boolean));
+      }
+    }
+  };
   window.windOhShowTab = tab => { if (TABS.some(t => t[0] === tab)) { st.tab = tab; render(); } };
 
   document.addEventListener('keydown', e => {
     if (st.recording) return;
     if (e.metaKey && e.key === 'w') { e.preventDefault(); send('run', { what: 'close' }); }
     const i = TABS.findIndex(t => t[0] === st.tab);
-    if (e.metaKey && /^[1-6]$/.test(e.key)) { e.preventDefault(); st.tab = TABS[+e.key - 1][0]; render(); }
+    if (e.metaKey && /^[1-7]$/.test(e.key)) { e.preventDefault(); st.tab = TABS[+e.key - 1][0]; render(); }
     else if (e.metaKey && e.shiftKey && (e.key === ']' || e.key === '}')) { st.tab = TABS[(i + 1) % TABS.length][0]; render(); }
     else if (e.metaKey && e.shiftKey && (e.key === '[' || e.key === '{')) { st.tab = TABS[(i + TABS.length - 1) % TABS.length][0]; render(); }
   });

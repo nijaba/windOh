@@ -1,0 +1,178 @@
+// hs/extras.js: installs, sets up, starts and stops the optional Spoons in core/extras.js.
+// A Spoon the user's own init.js already loaded is theirs: windOh never touches it.
+'use strict';
+
+const X = require('../core/extras.js');
+const S = require('../core/settings.js');
+
+const K = S.kit();
+const INSTALL_QUIET = 30;   // seconds after an install in which its files don't cause a reload
+
+// These outlive windOh being stopped and started again, as hs.spoons and downloads do.
+const ours = new Set();       // Spoons windOh loaded
+const installs = new Map();   // name -> {at: when windOh last installed it, work: the download, while it runs}
+
+class Extras {
+  constructor(spoon) {
+    this.spoon = spoon;
+    this.stopped = true;
+    this.status = {};           // name -> {state: off|installing|on|yours|error, error, clash}
+    this.running = new Set();
+    this.hidden = new Set();    // hidden with the shortcut, until pressed again
+    this.paused = new Set();    // hidden by windOh for a moment (keyboard mode)
+    this.hotkeys = [];
+    this.timer = null;
+    for (const x of X.CATALOG) this.status[x.name] = { state: 'off' };
+  }
+
+  get config() { return this.spoon.store.config; }
+
+  // After init.js has run to its end, so Spoons it loads after windOh are seen as the user's.
+  start() {
+    this.stopped = false;
+    this.timer = hs.timer.doAfter(0, () => { this.timer = null; this.sync(); this.tell(); });
+  }
+
+  stop() {
+    this.stopped = true;
+    if (this.timer) { try { this.timer.stop(); } catch (e) {} this.timer = null; }
+    this.unbindHotkeys();
+    for (const name of [...this.running]) this.setRunning(name, false);
+  }
+
+  // Make what runs match the settings. Safe to call at any time.
+  sync() {
+    if (this.stopped) return;
+    for (const x of X.CATALOG) {
+      try { this.syncOne(x); } catch (e) { this.fail(x, e); }
+    }
+    this.bindHotkeys();
+  }
+
+  syncOne(x) {
+    const st = this.status[x.name];
+    if (!X.isEnabled(this.config, x.name)) {
+      this.setRunning(x.name, false);
+      this.hidden.delete(x.name);
+      if (st.state !== 'installing') this.status[x.name] = { state: 'off' };
+      return;
+    }
+    if (st.state === 'installing' || st.state === 'error') return;   // an error waits for off and on, or Try Again
+    if (!ours.has(x.name)) {
+      if (hs.spoons[x.name]) { this.status[x.name] = { state: 'yours' }; return; }
+      try { hs.spoons.load(x.name); } catch (e) {
+        if (e.code !== 'ENOTINSTALLED') throw e;
+        this.install(x);
+        return;
+      }
+      ours.add(x.name);
+    }
+    const sp = hs.spoons[x.name];
+    Object.assign(sp, X.values(this.config, x));
+    if (x.name === 'ConfigReloader') sp.onReload = paths => !X.onlyOurInstalls(paths, this.recentInstalls());
+    if (this.running.has(x.name)) { if (typeof sp.refresh === 'function') sp.refresh(); }
+    else this.setRunning(x.name, !this.hidden.has(x.name) && !this.paused.has(x.name));
+    this.status[x.name] = { state: 'on' };
+    if (typeof sp.isRunning === 'function' && !sp.isRunning()) throw new Error('it did not start; the Hammerspoon Console says why');
+  }
+
+  install(x) {
+    this.status[x.name] = { state: 'installing' };
+    let i = installs.get(x.name);
+    if (!i || !i.work) {
+      i = { at: Date.now(), work: null };
+      installs.set(x.name, i);
+      const now = i;
+      now.work = hs.spoons.install(x.name, { source: x.source, ref: x.ref }).then(() => { now.at = Date.now(); now.work = null; }, e => { now.work = null; throw e; });
+    }
+    const next = () => { if (!this.stopped) { this.sync(); this.tell(); } };
+    // Once installed, sync takes it from here, if it is still wanted.
+    i.work.then(() => { this.status[x.name] = { state: 'off' }; next(); }, e => { this.fail(x, e); next(); });
+  }
+
+  retry(name) {
+    const st = this.status[name];
+    if (!st || st.state !== 'error') return;
+    this.status[name] = { state: 'off' };
+    this.sync();
+  }
+
+  recentInstalls() {
+    return [...installs].filter(([, i]) => i.work || Date.now() - i.at < INSTALL_QUIET * 1000).map(([n]) => n);
+  }
+
+  fail(x, e) {
+    const msg = (e && e.message) || String(e);
+    console.log('[windOh] ' + x.name + ': ' + msg);
+    // Stop it even if it never got going: a start() that threw may have left something behind.
+    if (ours.has(x.name)) this.running.add(x.name);
+    this.setRunning(x.name, false);
+    this.status[x.name] = { state: 'error', error: msg };
+  }
+
+  // MouseCircle has no start(): it only plays when asked.
+  setRunning(name, on) {
+    if (on === this.running.has(name)) return;
+    const sp = hs.spoons[name];
+    if (on) {
+      if (typeof sp.start === 'function') sp.start();
+      this.running.add(name);
+    } else {
+      this.running.delete(name);
+      try { if (sp && typeof sp.stop === 'function') sp.stop(); } catch (e) { console.log('[windOh] ' + name + ': ' + e.message); }
+    }
+  }
+
+  // Hide one for a moment, and bring it back.
+  pause(name) {
+    this.paused.add(name);
+    if (this.running.has(name)) this.setRunning(name, false);
+  }
+
+  resume(name) {
+    if (!this.paused.delete(name) || this.stopped) return;
+    this.wake(name);
+  }
+
+  wake(name) {
+    const x = X.find(name);
+    if (this.status[name].state !== 'on' || this.hidden.has(name) || this.paused.has(name)) return;
+    try { this.setRunning(name, true); } catch (e) { this.fail(x, e); this.tell(); }
+  }
+
+  press(x) {
+    if (this.status[x.name].state !== 'on') return;
+    if (x.hotkey.does === 'show') { try { hs.spoons[x.name].show(); } catch (e) { this.fail(x, e); this.tell(); } return; }
+    if (this.hidden.delete(x.name)) this.wake(x.name);
+    else { this.hidden.add(x.name); this.setRunning(x.name, false); }
+  }
+
+  bindHotkeys() {
+    this.unbindHotkeys();
+    if (this.stopped || (this.spoon.settings && this.spoon.settings.recording)) return;
+    for (const x of X.CATALOG) {
+      const st = this.status[x.name];
+      delete st.clash;
+      const spec = st.state === 'on' ? X.hotkeyOf(this.config, x) : null;
+      if (!spec) continue;
+      const users = K.comboUsers(this.config, spec, S.DEFAULT_HOTKEYS, S.HOTKEY_LABELS, X.CATALOG).filter(u => !(u.kind === 'extra' && u.name === x.name));
+      // Two extras with one shortcut: the first in the list has it, if it is running.
+      const first = users.find(u => u.kind !== 'extra' || (this.status[u.name].state === 'on' && X.CATALOG.findIndex(c => c.name === u.name) < X.CATALOG.indexOf(x)));
+      if (first) { st.clash = first.label; continue; }
+      try {
+        const hk = hs.hotkey.bind(spec[0], spec[1], () => this.press(x));
+        if (hk) this.hotkeys.push(hk); else st.clash = 'another app';
+      } catch (e) { st.clash = 'another app'; console.log('[windOh] could not bind ' + x.name + ': ' + e.message); }
+    }
+  }
+
+  unbindHotkeys() {
+    for (const hk of this.hotkeys) { try { hk.destroy(); } catch (e) {} }
+    this.hotkeys = [];
+  }
+
+  // Show the settings window what changed.
+  tell() { if (this.spoon.settings) this.spoon.settings.refreshExtras(); }
+}
+
+module.exports = { Extras };
