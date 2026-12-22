@@ -536,3 +536,31 @@ Not changed: the screen lock must be freed from the checkout that took it.
 **Checked on screen** with Calculator: 13 of 13 (`dev/m7-test.js`), among them the download, adding an app in the page, a
 hand edit with clashing shortcuts, open, hide and show, and the emergency stop. The shortcuts were
 not pressed on a keyboard: the test calls the same function and checks that they are registered.
+
+## Iteration 14: URLDispatcher (v0.9.0, 2026-12-22)
+
+**Why:** the next extra the owner asked for: which browser opens which links.
+
+**What changed**
+- **URLDispatcher**: a list of sites, each with a browser and, for Chrome, a profile. All other links
+  go to a fallback browser. It needs Hammerspoon 2 as the default browser, which only the owner can set;
+  the settings window says so until it is done.
+- Links are never lost while Hammerspoon runs: windOh opens them in the fallback browser when the extra
+  is off, after the emergency stop, when a browser is gone, and when the settings file has an error.
+- A link is passed on as one argument, never as part of a command line.
+- Chrome profiles are typed as folder names. A list of them would mean reading Chrome's own files, which
+  macOS protects.
+- Not possible: rules by the app a link comes from. Hammerspoon 2.0.0-rc.1 always reports it as unknown.
+- 10 new tests (356 pass).
+
+**Sonnet's review (five findings), all fixed**
+- With an error in the settings file at launch, or the extra deleted from it, links were lost.
+- A link callback set in the owner's own `init.js` was replaced. Now URLDispatcher doesn't start.
+- A site with several `*` could be slow on long links.
+- `site.com/team/`, letters with accents, and `site.com.` didn't match.
+
+**Checked on screen** (`dev/m8-test.sh`, 10 of 10) with real links handed to Hammerspoon, going to a small
+local server that notes which browser asks: rules, a look-alike path, the fallback, the emergency
+stop, a start, the extra off, and the extra gone from the settings. Also that a callback of the user's
+own stays. Not checked: Hammerspoon as the default browser, and that Chrome used the chosen profile
+(only that Chrome opened the page).

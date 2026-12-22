@@ -260,8 +260,9 @@ in the settings window's Extras tab.
 | [Seal](https://github.com/cmsj/Spoons2) | A launcher for apps, sums and windOh's own actions and layouts | ⌃⌥⌘ A |
 | [ScreenSharing](https://github.com/cmsj/Spoons2) | Connects to another Mac, or ends the session | ⌃⌥⌘ C |
 | [AppHotkeys](https://github.com/cmsj/Spoons2) | Opens, shows or hides an app | Yours, one per app |
+| [URLDispatcher](https://github.com/cmsj/Spoons2) | Opens each link in the browser you chose for its site | |
 
-All six are by Chris Jones, under the MIT license.
+All seven are by Chris Jones, under the MIT license.
 
 - **None of their code is in windOh.** Turning one on downloads it from its author's repository
   the first time, at one exact commit that was checked for windOh. A Spoon runs with all of
@@ -335,6 +336,38 @@ folder, with the same capitals; the settings window suggests them as you type.
 
 A shortcut that something else in windOh already uses doesn't work, and the settings window says
 what uses it. If two rows have the same one, the first row gets it.
+
+### URLDispatcher
+
+Links you click in other apps open in the browser you set for their site, and in the Chrome profile
+you set, if you use several. After turning it on, choose Hammerspoon 2 as the default web browser in
+System Settings, Desktop & Dock: macOS then hands it every link.
+
+```json
+"URLDispatcher": { "enabled": true,
+  "fallback": "com.google.Chrome", "fallbackProfile": "Default",
+  "rules": [
+    { "site": "github.com/my-team", "browser": "com.google.Chrome", "profile": "Profile 1" },
+    { "site": "apple.com", "browser": "com.apple.Safari" }
+  ]
+}
+```
+
+- The first row that matches wins. `example.com` includes its subdomains, `example.com/team` is only
+  that part of the site, and `*` stands for anything.
+- `fallback` is the browser for all other links (Safari if you don't choose one). It also opens links
+  while URLDispatcher is off, after the emergency stop, and when a site's browser is gone. If windOh
+  starts with an error in its settings file, links open in Safari until it is fixed.
+- A Chrome profile is the name of its folder, which must exist: open `chrome://version` in that
+  profile and take the last part of "Profile Path", such as `Default` or `Profile 1`.
+- **Links need Hammerspoon.** While it is the default browser, a link clicked when Hammerspoon isn't
+  running, or while it starts, can be lost. Before you quit or remove Hammerspoon or windOh for good,
+  choose another default browser.
+- Links you click inside a browser stay in that browser. Rules can't depend on the app a link comes
+  from: Hammerspoon 2.0.0-rc.1 doesn't say which app that is.
+- If your `init.js` already takes links with `hs.urlevent.httpCallback`, windOh leaves that alone and
+  URLDispatcher doesn't start.
+- URLDispatcher writes the links it handles to the Hammerspoon Console.
 
 ## Links
 

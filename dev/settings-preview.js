@@ -11,7 +11,8 @@ const data = S.pageData(parsed.config, {
   screens: [{ name: 'Studio Display', uuid: 'A' }, { name: 'Built-in Retina Display', uuid: 'B' }], setKey: 'A,B',
   apps: ['Finder', 'Safari', 'Terminal', 'TextEdit'],
   installed: ['Calendar', 'Finder', 'Google Chrome', 'Mail', 'Safari', 'Visual Studio Code'],
-  extras: { AppHotkeys: { state: 'on', rows: { 1: 'Undo' } }, FocusBorder: { state: 'on' }, MouseCircle: { state: 'on', clash: 'Left Half' }, ConfigReloader: { state: 'error', error: 'no network' } },
+  browsers: [['com.google.Chrome', 'Google Chrome'], ['com.apple.Safari', 'Safari']],
+  extras: { URLDispatcher: { state: 'on' }, AppHotkeys: { state: 'on', rows: { 1: 'Undo' } }, FocusBorder: { state: 'on' }, MouseCircle: { state: 'on', clash: 'Left Half' }, ConfigReloader: { state: 'error', error: 'no network' } },
 });
 if (tab) data.tab = tab;
 const mock = `<script>
