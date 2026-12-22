@@ -503,4 +503,12 @@ colors were for.
 - 3 new tests (342 pass).
 
 **Checked on screen:** the border appears around the settings window when turned on, follows a
-thickness change, and moves to the test window when that comes to the front.
+thickness change, and moves to the test window when that comes to the front, and comes back to it after the settings window
+is closed.
+
+**Review (Sonnet):** four small points, all fixed: the hand-over when the settings window closes, the
+border's Space, a minimized settings window, and the wording of "Stay for".
+
+**Found, not fixed:** with Hammerspoon 2.0.0-rc.1, TextEdit windows opened after FocusBorder started
+got no border until they were moved: `hs.windowfilter` did not report them. Not yet checked with
+other apps, or without windOh.
