@@ -13,11 +13,15 @@ const MODS = ['ctrl', 'alt', 'shift', 'cmd'];
 // The commit was read and tried before it was put here. Do the same before changing it.
 const CMSJ = { author: 'Chris Jones', source: 'cmsj/Spoons2', ref: '59c179a0ffad418d9a58444a2e558e0dba4e32dd' };
 
+const PROFILE = '^[A-Za-z0-9][A-Za-z0-9 _-]{0,99}$';
+const PROFILE_MUST = 'must be the folder name of a Chrome profile, such as "Default" or "Profile 1"';
+const HAMMERSPOON = 'net.tenshu.Hammerspoon-2';
+
 // option kinds: color ("#RRGGBB"), colors (a list of them, used in
 // order; label and hint are for the first, lastLabel and lastHint for the last), number, check, choice (one of
 // choices: [[value, label]]), text (matching pattern, or empty), list (rows with these fields, each an
-// option of its own; kind hotkey is a shortcut or null, and only the first field, the row's name, is
-// always required). "when" names a check that must be on for the option to matter. "suggest" on a text
+// option of its own; the first field, the row's name, and those with "required" must be there), hotkey
+// (only in a list: a shortcut or null), browser (its bundle ID). "when" names a check that must be on for the option to matter. "suggest" on a text
 // names what the page offers while typing: installed (apps). "needs" on an extra names a text it can't
 // work without.
 // hotkey.does: the Spoon's function to call, or "hide" to stop it until pressed again.
@@ -91,6 +95,20 @@ const CATALOG = [
     ],
     hotkey: null,
   }, CMSJ),
+  Object.assign({
+    name: 'URLDispatcher', title: 'Choose the browser for each link',
+    about: 'Links you click in other apps open in the browser, and Chrome profile, that you set for their site.',
+    options: [
+      { key: 'fallback', label: 'All other links', hint: 'Also used while this is off or windOh is stopped.', kind: 'browser', def: 'com.apple.Safari' },
+      { key: 'fallbackProfile', label: 'Chrome profile for those', hint: 'Only for Google Chrome. The last part of "Profile Path" on the page chrome://version, such as Default or Profile 1.', kind: 'text', def: '', pattern: PROFILE, must: PROFILE_MUST },
+      { key: 'rules', label: 'Sites', hint: 'The first row that matches wins. "example.com" includes its subdomains; "example.com/team" only that part of it; * stands for anything.', kind: 'list', def: [], add: 'Add Site', fields: [
+        { key: 'site', label: 'Site', kind: 'text', pattern: '^(?!(.*\\*){4})(https?://)?[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?(:[0-9]{1,5})?(/[^\\s]*)?$', must: 'must be a site such as "example.com" or "example.com/team", with at most three *' },
+        { key: 'browser', label: 'Opens in', kind: 'browser', required: true },
+        { key: 'profile', label: 'Chrome profile', kind: 'text', pattern: PROFILE, must: PROFILE_MUST },
+      ] },
+    ],
+    hotkey: null,
+  }, CMSJ),
 ];
 
 function isObject(v) { return v != null && typeof v === 'object' && !Array.isArray(v); }
@@ -115,8 +133,31 @@ function spoonConfig(name, v) {
   }
   // windOh binds the shortcuts and calls toggle(): the Spoon's own share one set of modifier keys.
   if (name === 'AppHotkeys') return { apps: {} };
+  if (name === 'URLDispatcher') return {};   // set with its configure(), in hs/extras.js
   if (name === 'ScreenSharing') return Object.assign({}, v, { host: v.host || null, user: v.user || null });
   return v;
+}
+
+// A site from the settings as a pattern for whole links.
+function siteRegex(site) {
+  const m = /^(?:https?:\/\/)?([^/:]+)(:[0-9]+)?(\/.*)?$/i.exec(site);
+  const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const path = m[3] && m[3] !== '/' ? esc(m[3]).replace(/\\\*/g, '.*') : '';
+  // The end of the host is checked, so that example.com@other.site and example.com.other.site don't match.
+  return new RegExp('^https?://(?:[^/?#]*@)?(?:[^/?#@:]+\\.)?' + esc(m[1]) + (m[2] || '(?::[0-9]*)?') + '(?=[/?#]|$)' + path + (/[^/*]$/.test(path) ? '(?=[/?#]|$)' : ''), 'i');
+}
+
+// macOS sometimes gives these in lower case.
+function browserId(id) {
+  return ['com.apple.Safari', 'com.google.Chrome', HAMMERSPOON].find(k => k.toLowerCase() === String(id).toLowerCase()) || id;
+}
+
+// How to open a link: {bundleID} or {args} for /usr/bin/open, or null if it isn't a web link.
+// The link is one argument of its own, never part of a command line.
+function openWith(url, bundleID, profile) {
+  if (!/^https?:\/\//i.test(url)) return null;
+  if (browserId(bundleID) !== 'com.google.Chrome' || !profile) return { bundleID };
+  return { bundleID, args: ['-n', '-b', bundleID, '--args', '--profile-directory=' + profile, url] };
 }
 
 // The label of the text it needs and doesn't have yet, or null.
@@ -152,7 +193,8 @@ function listProblem(o, rows) {
   for (let i = 0; i < rows.length; i++) {
     const at = 'row ' + (i + 1) + ': ';
     if (!isObject(rows[i])) return at + 'must be an object';
-    if (!rows[i][o.fields[0].key]) return at + '"' + o.fields[0].key + '" is missing';
+    const none = o.fields.find((f, n) => (n === 0 || f.required) && !rows[i][f.key]);
+    if (none) return at + '"' + none.key + '" is missing';
     for (const f of o.fields) {
       const bad = rows[i][f.key] !== undefined && optionProblem(f, rows[i][f.key]);
       if (bad) return at + '"' + f.key + '" ' + bad;
@@ -164,6 +206,10 @@ function listProblem(o, rows) {
 function optionProblem(o, v) {
   if (o.kind === 'list') return listProblem(o, v);
   if (o.kind === 'hotkey') return hotkeyProblem(v);
+  if (o.kind === 'browser') {
+    if (typeof v !== 'string' || !/^[A-Za-z0-9.-]{1,255}$/.test(v)) return 'must be a bundle ID, such as "com.apple.Safari"';
+    return browserId(v) === HAMMERSPOON ? 'can\'t be Hammerspoon: it would send the link to itself' : null;
+  }
   if (o.kind === 'color') return isColor(v) ? null : 'must be a color such as "#FF8800"';
   if (o.kind === 'colors') return Array.isArray(v) && v.length >= 1 && v.length <= 6 && v.every(isColor) ? null : 'must be a list of 1 to 6 colors such as "#FF8800"';
   if (o.kind === 'check') return typeof v === 'boolean' ? null : 'must be true or false';
@@ -198,4 +244,4 @@ function onlyOurInstalls(paths, names) {
   return paths.length > 0 && paths.every(p => names.some(n => p.startsWith('Spoons/' + n + '/') || p.startsWith('Spoons/' + n + '.spoon2/')));
 }
 
-module.exports = { CATALOG, find, isEnabled, values, spoonConfig, missing, matchRows, hotkeyOf, sourceURL, extrasProblem, onlyOurInstalls };
+module.exports = { CATALOG, HAMMERSPOON, siteRegex, browserId, openWith, find, isEnabled, values, spoonConfig, missing, matchRows, hotkeyOf, sourceURL, extrasProblem, onlyOurInstalls };

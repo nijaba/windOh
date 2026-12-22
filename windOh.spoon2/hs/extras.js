@@ -12,6 +12,10 @@ const INSTALL_QUIET = 30;   // seconds after an install in which its files don't
 
 // These outlive windOh being stopped and started again, as hs.spoons and downloads do.
 const ours = new Set();       // Spoons windOh loaded
+// Once URLDispatcher was used, Hammerspoon may be the default browser, and a link it gets while nothing
+// takes links would be lost. This opens it in the fallback browser. It stays after the emergency stop.
+let linksFor = null;          // the Extras whose settings say where
+const catchLink = (scheme, host, params, url) => linksFor.openLink(url);
 const installs = new Map();   // name -> {at: when windOh last installed it, work: the download, while it runs}
 
 class Extras {
@@ -49,6 +53,7 @@ class Extras {
     for (const x of X.CATALOG) {
       try { this.syncOne(x); } catch (e) { this.fail(x, e); }
     }
+    this.catchLinks();
     this.bindHotkeys();
   }
 
@@ -74,6 +79,7 @@ class Extras {
     const settings = X.spoonConfig(x.name, X.values(this.config, x));
     Object.assign(sp, settings);
     if (x.name === 'Seal') this.setUpSeal(sp);
+    if (x.name === 'URLDispatcher') this.setUpLinks(sp);
     const json = JSON.stringify(settings);
     if (x.restart && this.running.has(x.name) && this.applied[x.name] !== json) this.setRunning(x.name, false);
     this.applied[x.name] = json;
@@ -89,6 +95,33 @@ class Extras {
     if (!sp.pluginSearchPaths.includes(SEAL_PLUGINS)) sp.pluginSearchPaths = sp.pluginSearchPaths.concat(SEAL_PLUGINS);
     sp.windoh_rows = (text, all) => (this.stopped ? [] : X.matchRows(this.spoon.ui.choices(), text, all));
     sp.windoh_run = row => { if (!this.stopped) this.spoon.perform(row); };
+  }
+
+  setUpLinks(sp) {
+    const v = X.values(this.config, X.find('URLDispatcher'));
+    const to = (id, profile) => url => this.openLink(url, id, profile);
+    sp.configure({
+      urlPatterns: v.rules.map(r => ({ regex: X.siteRegex(r.site), handler: to(r.browser, r.profile) }))
+        .concat({ regex: /^/, handler: to() }),   // the rest; its own fallback can't use a profile or notice a missing browser
+    });
+  }
+
+  // Without a browser, or with one that is gone: the fallback, and Safari if that is gone too.
+  openLink(url, id, profile) {
+    const v = X.values(this.config, X.find('URLDispatcher'));
+    const there = b => b && hs.application.pathForBundleID(b);
+    if (!there(id)) { id = v.fallback; profile = v.fallbackProfile; }
+    if (!there(id)) { id = 'com.apple.Safari'; profile = ''; }
+    const how = X.openWith(url, id, profile);
+    if (!how) return;
+    const plain = () => hs.urlevent.openURLWithBundle(url, id);
+    if (how.args) hs.task.runAsync('/usr/bin/open', how.args).catch(plain); else plain();
+  }
+
+  catchLinks() {
+    if (!(this.config.extras || {}).URLDispatcher || this.status.URLDispatcher.state === 'yours') return;
+    linksFor = this;
+    if (hs.urlevent.httpCallback == null) hs.urlevent.httpCallback = catchLink;
   }
 
   install(x) {
@@ -135,6 +168,7 @@ class Extras {
     } else {
       this.running.delete(name);
       try { if (sp && typeof sp.stop === 'function') sp.stop(); } catch (e) { console.log('[windOh] ' + name + ': ' + e.message); }
+      if (name === 'URLDispatcher') this.catchLinks();
     }
   }
 

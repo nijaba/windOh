@@ -2,6 +2,7 @@
 'use strict';
 
 const G = require('../core/geometry.js');
+const X = require('../core/extras.js');
 
 let moveSeq = 0;
 const latest = new Map();   // window id -> token of its newest move
@@ -134,6 +135,17 @@ function installedApps() {
   return [...names].sort((a, b) => a.localeCompare(b));
 }
 
+// The apps that open web links, as [bundle ID, name], without Hammerspoon.
+function browsers() {
+  const ids = new Set(['com.apple.Safari', ...hs.urlevent.getAllHandlersForScheme('https').map(X.browserId)]);
+  ids.delete(X.HAMMERSPOON);
+  return [...ids].map(id => [id, hs.application.pathForBundleID(id)]).filter(b => b[1])
+    .map(([id, path]) => [id, path.replace(/\/$/, '').replace(/^.*\//, '').replace(/\.app$/, '')]).sort((a, b) => a[1].localeCompare(b[1]));
+}
+
+// Whether macOS sends web links to Hammerspoon.
+function linksHere() { return X.browserId(hs.urlevent.getDefaultHandler('https')) === X.HAMMERSPOON; }
+
 // Hide every regular app whose key isn't in `keep` (a Set of match.appKey values).
 // Returns the PIDs it hid, so undo can show them again.
 function hideOthers(keep, appKeyOf) {
@@ -160,4 +172,4 @@ function focusedId() {
   return w ? w.id : null;
 }
 
-module.exports = { originals, focusedId, plainRect, screens, mainUuid, windows, windowAt, setFrame, frameOf, applyMoves, bundleRunning, installedApps, launch, hideOthers, unhide };
+module.exports = { originals, focusedId, plainRect, screens, mainUuid, windows, windowAt, setFrame, frameOf, applyMoves, bundleRunning, installedApps, browsers, linksHere, launch, hideOthers, unhide };

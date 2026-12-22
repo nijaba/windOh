@@ -102,6 +102,9 @@ function world(extras, opts) {
   let finish;
   const loaded = {};
   global.hs = {
+    urlevent: { httpCallback: null, openURLWithBundle: (url, id) => { log.push('open ' + url + ' in ' + id); return true; } },
+    application: { pathForBundleID: id => ((o.gone || []).includes(id) ? null : '/Applications/' + id + '.app') },
+    task: { runAsync: (path, args) => { log.push(path + ' ' + args.join('|')); return o.openFails ? Promise.reject(new Error('no')) : Promise.resolve({}); } },
     window: { focusedWindow: () => (o.focused ? { id: o.focused } : null) },
     timer: { doAfter: (s, fn) => { fn(); return { stop() {} }; } },
     hotkey: { bind: (mods, key, fn) => { const hk = { key, fn, destroy() { bound.splice(bound.indexOf(hk), 1); } }; bound.push(hk); return hk; } },
@@ -410,4 +413,100 @@ test('Extras: a list shortcut gives way to an earlier extra', () => {
   const w = world({ FocusBorder: { enabled: true }, AppHotkeys: { enabled: true, apps: [{ app: 'Books', hotkey: [HYPER, 'b'] }] } }, { installed: ['AppHotkeys', 'FocusBorder'] });
   w.ex.start();
   assert.deepEqual(w.ex.status.AppHotkeys.rows, { 0: 'Show or hide the border' });
+});
+
+// ---- URLDispatcher ---------------------------------------------------------------------------
+
+test('siteRegex: a site, its subdomains and its parts, but not look-alikes', () => {
+  const hit = (site, url) => X.siteRegex(site).test(url);
+  for (const [site, url] of [
+    ['example.com', 'https://example.com'], ['example.com', 'http://Example.com:8080/x'], ['example.com', 'https://docs.example.com/?a=1'],
+    ['https://example.com/', 'https://example.com#top'], ['example.com', 'https://me:pw@example.com/'],
+    ['example.com/team', 'https://example.com/team'], ['example.com/team', 'https://example.com/team/x'], ['example.com/team', 'https://example.com/team?x'],
+    ['example.com/a*z', 'https://example.com/abcz/1'], ['example.com/a*', 'https://example.com/abc'], ['example.com/a+b?c=(1)', 'https://example.com/a+b?c=(1)'],
+    ['localhost:3000', 'http://localhost:3000/'],
+  ]) assert.ok(hit(site, url), site + ' ' + url);
+  for (const [site, url] of [
+    ['example.com', 'https://example.com.evil.net/'], ['example.com', 'https://example.com@evil.net/'], ['example.com', 'https://example.com:1@evil.net/'],
+    ['example.com', 'https://myexample.com/'], ['example.com', 'https://evil.net/example.com'], ['example.com', 'https://evil.net/?u=https://example.com/'],
+    ['example.com', 'https://examplexcom/'], ['example.com/team', 'https://example.com/teams'], ['localhost:3000', 'http://localhost:3001/'],
+  ]) assert.ok(!hit(site, url), site + ' ' + url);
+});
+
+test('URLDispatcher: wrong rules are refused', () => {
+  const problem = e => X.extrasProblem({ URLDispatcher: e }) || '';
+  const chrome = 'com.google.Chrome';
+  assert.equal(problem({ fallback: chrome, fallbackProfile: 'Profile 1', rules: [{ site: 'example.com', browser: chrome, profile: 'Default' }] }), '');
+  for (const site of ['exa mple.com', 'ftp://x.com', '*.com', '-x', 'a.com/*/*/*/*', 'mailto:me@x.com']) assert.match(problem({ rules: [{ site, browser: chrome }] }), /row 1: "site" must be a site/, site);
+  assert.match(problem({ rules: [{ site: 'example.com' }] }), /row 1: "browser" is missing/);
+  assert.match(problem({ rules: [{ site: 'example.com', browser: chrome, profile: '../x' }] }), /"profile" must be the folder name/);
+  assert.match(problem({ fallback: '' }), /must be a bundle ID/);
+  assert.match(problem({ fallback: 'net.tenshu.hammerspoon-2' }), /send the link to itself/);
+});
+
+test('openWith: a link is always one argument, and only web links pass', () => {
+  const url = 'https://example.com/?a=1&b=$(x) "y"; z';
+  assert.deepEqual(X.openWith(url, 'com.google.Chrome', 'Profile 1'), { bundleID: 'com.google.Chrome', args: ['-n', '-b', 'com.google.Chrome', '--args', '--profile-directory=Profile 1', url] });
+  assert.deepEqual(X.openWith(url, 'com.google.Chrome', ''), { bundleID: 'com.google.Chrome' });
+  assert.deepEqual(X.openWith(url, 'com.apple.Safari', 'Profile 1'), { bundleID: 'com.apple.Safari' });
+  assert.equal(X.openWith('--load-extension=x', 'com.google.Chrome', 'Default'), null);
+  assert.equal(X.openWith('file:///etc/hosts', 'com.apple.Safari'), null);
+});
+
+// The Spoon's own matching, in short.
+function dispatcher() {
+  let patterns = [];
+  return {
+    configure(c) { patterns = c.urlPatterns; },
+    start() { global.hs.urlevent.httpCallback = (s, h, p, url) => patterns.find(x => x.regex.test(url)).handler(url); },
+    stop() { global.hs.urlevent.httpCallback = null; },
+  };
+}
+function linkWorld(e, opts) {
+  const w = world({ URLDispatcher: e }, Object.assign({ installed: ['URLDispatcher'] }, opts));
+  const load = global.hs.spoons.load;
+  global.hs.spoons.load = name => { if (name === 'URLDispatcher') return w.loaded[name] || (w.loaded[name] = dispatcher()); return load(name); };
+  w.link = url => { w.take(); global.hs.urlevent.httpCallback('https', '', {}, url, -1); return w.take(); };
+  return w;
+}
+const CHROME = 'com.google.Chrome';
+
+test('Extras: links go to the browser and profile of their site, others to the fallback', () => {
+  const w = linkWorld({ enabled: true, fallback: 'org.mozilla.firefox', rules: [{ site: 'work.com', browser: CHROME, profile: 'Profile 2' }, { site: 'gone.com', browser: 'gone' }] }, { gone: ['gone'] });
+  w.ex.start();
+  assert.deepEqual(w.link('https://work.com/a'), ['/usr/bin/open -n|-b|com.google.Chrome|--args|--profile-directory=Profile 2|https://work.com/a']);
+  assert.deepEqual(w.link('https://other.com/'), ['open https://other.com/ in org.mozilla.firefox']);
+  assert.deepEqual(w.link('https://gone.com/'), ['open https://gone.com/ in org.mozilla.firefox'], 'its browser was removed');
+  w.config.extras.URLDispatcher.fallback = 'gone';
+  w.ex.sync();
+  assert.deepEqual(w.link('https://other.com/'), ['open https://other.com/ in com.apple.Safari']);
+});
+
+test('Extras: links still open after the emergency stop and with the extra off', () => {
+  const w = linkWorld({ enabled: true, fallback: 'org.mozilla.firefox' });
+  w.ex.start();
+  w.ex.stop();
+  assert.deepEqual(w.link('https://a.com/'), ['open https://a.com/ in org.mozilla.firefox']);
+  const again = w.again();
+  again.start();
+  w.config.extras.URLDispatcher = { enabled: false, fallback: 'org.other' };
+  again.sync();
+  assert.deepEqual(w.link('https://a.com/'), ['open https://a.com/ in org.other']);
+});
+
+test('Extras: a failed Chrome profile start still opens the link', async () => {
+  const w = linkWorld({ enabled: true, fallback: CHROME, fallbackProfile: 'Default' }, { openFails: true });
+  w.ex.start();
+  w.link('https://a.com/');
+  await new Promise(r => setImmediate(r));
+  assert.deepEqual(w.take(), ['open https://a.com/ in com.google.Chrome']);
+});
+
+test('Extras: links are left alone if the extra was never used, or is the user\'s own', () => {
+  const w = world({}, {});
+  w.ex.start();
+  assert.equal(global.hs.urlevent.httpCallback, null);
+  const v = world({ URLDispatcher: { enabled: true } }, { users: ['URLDispatcher'] });
+  v.ex.start(); v.ex.stop();
+  assert.equal(global.hs.urlevent.httpCallback, null);
 });

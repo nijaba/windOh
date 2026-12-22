@@ -26,6 +26,7 @@ class SettingsWindow {
     this.stale = false;      // the file changed while recording: send it once recording ends
     this.tab = null;
     this.installed = [];     // apps in the Applications folders, read when the window opens
+    this.browsers = [];      // [bundle ID, name], likewise
     this.preview = null;     // FocusBorder's border around this window
   }
 
@@ -41,6 +42,7 @@ class SettingsWindow {
     }
     this.tab = tab || null;
     try { this.installed = sys.installedApps(); } catch (e) {}
+    try { this.browsers = sys.browsers(); } catch (e) {}
     const m = hs.screen.main();
     const f = m ? m.frame : { x: 0, y: 0, w: 1440, h: 900 };
     const rect = { x: Math.round(f.x + (f.w - SIZE.w) / 2), y: Math.round(f.y + Math.max(0, (f.h - SIZE.h) / 3)), w: SIZE.w, h: SIZE.h };
@@ -96,12 +98,14 @@ class SettingsWindow {
     try {
       apps = [...new Set(hs.application.runningApplications().map(a => a.name).filter(Boolean))].sort((a, b) => a.localeCompare(b));
     } catch (e) {}
+    let linksHere = false;
+    try { linksHere = sys.linksHere(); } catch (e) {}
     let version = '';
     try { version = require('../spoon.json').version; } catch (e) {}
     this.rev++;
     const d = S.pageData(cfg, {
       path: this.store.path, error: this.store.error, screens: screens.map(s => ({ name: s.name, uuid: s.uuid })),
-      setKey: screens.length ? displaySetKey(screens) : '', apps, installed: this.installed, version, extras: this.spoon.extras ? this.spoon.extras.status : {},
+      setKey: screens.length ? displaySetKey(screens) : '', apps, installed: this.installed, browsers: this.browsers, linksHere, version, extras: this.spoon.extras ? this.spoon.extras.status : {},
     });
     d.rev = this.rev;
     if (this.tab) { d.tab = this.tab; this.tab = null; }

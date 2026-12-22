@@ -339,7 +339,7 @@ function applyEdits(diskText, base, edits) {
 }
 
 // What the page gets: the config, the defaults to show, and facts about now.
-// extra: {path, error, screens: [{name, uuid}], setKey, apps: [names], installed: [names], version, extras: {name: status}}.
+// extra: {path, error, screens: [{name, uuid}], setKey, apps: [names], installed: [names], browsers: [[id, name]], linksHere, version, extras: {name: status}}.
 function pageData(config, extra) {
   const x = extra || {};
   const H = require('./hover.js');
@@ -351,7 +351,7 @@ function pageData(config, extra) {
       keyboard: KB.KEYBOARD_DEFAULTS, arrowOps: KB.ARROW_OPS, hover: H.HOVER_DEFAULTS, extras: X.CATALOG,
     },
     path: x.path || '', error: x.error || null, screens: x.screens || [], setKey: x.setKey || '',
-    apps: x.apps || [], installed: x.installed || [], version: x.version || '', extras: x.extras || {},
+    apps: x.apps || [], installed: x.installed || [], browsers: x.browsers || [], linksHere: !!x.linksHere, version: x.version || '', extras: x.extras || {},
   };
 }
 

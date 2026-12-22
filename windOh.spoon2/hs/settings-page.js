@@ -728,6 +728,7 @@ function pageMain(K, ICONS) {
     if (s.state === 'installing') return row(h('span', { class: 'muted' }, 'Downloading…'));
     if (s.state === 'yours') return row(h('span', { class: 'muted' }, 'Your init.js already loads this Spoon, so windOh leaves it alone. The settings here are not used.'));
     if (s.state === 'error') return row(h('span', { class: 'err l' }, 'Not running: ' + s.error), h('button', { class: 'b', onclick: () => runHost({ what: 'extraRetry', name: x.name }, '') }, 'Try Again'));
+    if (x.name === 'URLDispatcher' && s.state === 'on' && !st.data.linksHere) return row(h('span', { class: 'l' }, 'One step left: choose Hammerspoon 2 as the default web browser in System Settings, Desktop & Dock. Until then, links open as before.'));
     return null;
   }
 
@@ -752,6 +753,7 @@ function pageMain(K, ICONS) {
     const save = (next, text) => set(next.length ? next : undefined, text);
     const cell = (f, key, row, change, self) => {
       if (f.kind === 'hotkey') return recorder(key, () => row[f.key], v => change(f, v || undefined), { self });
+      if (f.kind === 'browser') return selectEl(key, (row[f.key] ? [] : [[undefined, 'Choose…']]).concat(st.data.browsers), row[f.key], v => change(f, v), { 'aria-label': f.label, disabled: ro });
       const known = f.suggest && st.data[f.suggest];
       const missing = known && known.length && row[f.key] && !known.includes(row[f.key]);
       // Take the suggested spelling: AppHotkeys tells upper and lower case apart.
@@ -762,10 +764,11 @@ function pageMain(K, ICONS) {
     const put = (row, f, v) => { if (v === undefined) delete row[f.key]; else row[f.key] = v; };
     const draft = st.drafts[id] || (st.drafts[id] = {});
     const add = () => {
-      if (!draft[name.key]) { setStatus('Fill in "' + name.label + '" first.', true); return; }
+      const none = o.fields.find(f => (f === name || f.required) && !draft[f.key]);
+      if (none) { setStatus('Fill in "' + none.label + '" first.', true); return; }
       save(rows.concat([clone(draft)]), 'Added').then(ok => { if (ok) { delete st.drafts[id]; render(); } });
     };
-    return h('div', { class: 'rows' }, h('table', { class: 'rules' },
+    return h('div', { class: 'rows' }, o.hint ? [h('div', {}, o.label), h('span', { class: 'about small' }, o.hint)] : null, h('table', { class: 'rules' },
       h('tr', {}, o.fields.map(f => h('th', {}, f.label, f.hint ? ' (' + f.hint + ')' : '')), h('th', {})),
       rows.map((r, i) => h('tr', {},
         o.fields.map(f => h('td', {}, cell(f, id + '-' + i + '-' + f.key, r, (g, v) => { put(r, g, v); save(rows); }, { kind: 'extra', name: x.name, row: i }),
@@ -793,6 +796,7 @@ function pageMain(K, ICONS) {
         const key = id + '-' + o.key;
         if (o.kind === 'number') return num(key, o.label, o.hint, () => get(o), set(o.key), { min: o.min, max: o.max, step: o.step, unit: o.unit });
         if (o.kind === 'check') return check(key, o.label, o.hint, () => get(o), set(o.key));
+        if (o.kind === 'browser') return pick(key, o.label, o.hint, st.data.browsers, () => get(o), set(o.key));
         if (o.kind === 'choice') return pick(key, o.label, o.hint, o.choices, () => get(o), set(o.key));
         if (o.kind === 'text') return h('div', { class: 'row' }, h('label', { class: 'l', for: nid(key) }, o.label, h('span', { class: 'hint' }, o.hint)),
           textIn(key, () => get(o), v => set(o.key)(v.trim() || undefined), { placeholder: o.key === x.needs ? 'Needed' : 'Optional' }));
