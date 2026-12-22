@@ -13,7 +13,8 @@ const MODS = ['ctrl', 'alt', 'shift', 'cmd'];
 // The commit was read and tried before it was put here. Do the same before changing it.
 const CMSJ = { author: 'Chris Jones', source: 'cmsj/Spoons2', ref: '59c179a0ffad418d9a58444a2e558e0dba4e32dd' };
 
-// option kinds: color ("#RRGGBB"), colors (a list of them), number, check, choice (one of
+// option kinds: color ("#RRGGBB"), colors (a list of them, used in
+// order; label and hint are for the first, lastLabel and lastHint for the last), number, check, choice (one of
 // choices: [[value, label]]), text (matching pattern, or empty). "when" names a check that must be
 // on for the option to matter. "needs" on an extra names a text it can't work without.
 // hotkey.does: the Spoon's function to call, or "hide" to stop it until pressed again.
@@ -32,10 +33,10 @@ const CATALOG = [
     name: 'MouseCircle', title: 'Pointer finder',
     about: 'Press the shortcut and rings close in on the pointer, on whichever display it is.',
     options: [
-      { key: 'colors', label: 'Ring colors', kind: 'colors', def: ['#00E5FF', '#FF2D95', '#FFD60A'] },
+      { key: 'colors', label: 'Ring', hint: 'The rings close in one after another, in this order.', lastLabel: 'Last ring', lastHint: 'Stays around the pointer, and colors the glow and the pulse.', kind: 'colors', def: ['#00E5FF', '#FF2D95', '#FFD60A'] },
       { key: 'dimAlpha', label: 'Dim the displays', hint: '0 is not at all, 1 is black.', kind: 'number', def: 0.45, min: 0, max: 1, step: 0.05 },
       { key: 'spotlightRadius', label: 'Clear area around the pointer', kind: 'number', def: 140, min: 20, max: 1000, step: 10, unit: 'pt' },
-      { key: 'holdTime', label: 'Stay for', kind: 'number', def: 0.6, min: 0, max: 10, step: 0.1, unit: 's' },
+      { key: 'holdTime', label: 'Stay for', hint: 'After the last ring has landed and pulsed.', kind: 'number', def: 0.6, min: 0, max: 10, step: 0.1, unit: 's' },
     ],
     hotkey: { label: 'Find the pointer', def: [HYPER, 'm'], does: 'show' },
   }, CMSJ),

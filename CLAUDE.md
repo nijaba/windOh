@@ -26,6 +26,9 @@ brief (2026-12-20).
 
 ## Never
 - Click macOS permission prompts, type passwords, or change Claude's own permission settings.
+- Change the code of the extras' Spoons (by Chris Jones), in a copy, an install or at run time. windOh only
+  sets their options and calls their public functions. If one needs a change, propose it upstream, with
+  the owner's OK (decided 2026-12-22).
 - Commit the owner's personal layouts file. Screenshots and recordings in the repo show only
   test windows Claude opened, never the owner's windows.
 

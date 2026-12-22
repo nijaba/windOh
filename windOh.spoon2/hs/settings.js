@@ -5,6 +5,7 @@
 
 const S = require('../core/settings.js');
 const X = require('../core/extras.js');
+const { BorderPreview } = require('./border-preview.js');
 const { html } = require('./settings-page.js');
 const { displaySetKey } = require('../core/screens.js');
 const sys = require('./system.js');
@@ -24,6 +25,7 @@ class SettingsWindow {
     this.rev = 0;            // which data the page holds; an edit made on older data is refused
     this.stale = false;      // the file changed while recording: send it once recording ends
     this.tab = null;
+    this.preview = null;     // FocusBorder's border around this window
   }
 
   get store() { return this.spoon.store; }
@@ -53,6 +55,7 @@ class SettingsWindow {
       .onDestroy(() => this.closed())
       .webview(this.wv)
       .show();
+    this.preview = new BorderPreview(this.spoon, TITLE);
     this.focus();
   }
 
@@ -77,6 +80,7 @@ class SettingsWindow {
     if (!this.win) return;
     this.win = null;
     this.wv = null;
+    if (this.preview) { this.preview.stop(); this.preview = null; }
     this.setRecording(false);
   }
 

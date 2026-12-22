@@ -488,3 +488,19 @@ lock both projects can use (`dev/screen-lock.sh`), wait while an Xcode test runs
 Simulator windows alone, and stop if the test window isn't in front. The first run acted on a save
 prompt instead of the test window, caused by a stray letter typed into the test document, so test
 documents are now locked. `dev/hs-switch.sh` only quits a Hammerspoon it started itself.
+
+## Iteration 12: a border you can see at once (v0.7.1, 2026-12-22)
+
+**Why:** the owner turned FocusBorder on and saw nothing, and couldn't tell what MouseCircle's three
+colors were for.
+
+**What changed**
+- FocusBorder leaves out Hammerspoon's own windows, and the settings window is one. windOh now draws
+  a matching border around it while it is in front, so turning the border on, or changing its look,
+  shows at once. It is windOh's own code: FocusBorder itself is not changed.
+- Each ring color has its own line that says when it is used. The last one stays on the pointer.
+- New rule: the extras' code is never changed here. A change they need is proposed to their author.
+- 3 new tests (342 pass).
+
+**Checked on screen:** the border appears around the settings window when turned on, follows a
+thickness change, and moves to the test window when that comes to the front.
