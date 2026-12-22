@@ -384,9 +384,9 @@ display, beside the Dock.
 ```
 
 - `command` starts with the full path of the program. Quotes keep words together. No shell runs it, so
-  `|`, `>`, `$` and `*` do nothing special. If you need them: `/bin/sh -c "df / | grep -q disk"`.
-- `interval` is in seconds, 300 if left out. Give commands a time limit, as above: windOh doesn't stop
-  one that hangs.
+  `|`, `>`, `$`, `*` and `~` do nothing special. If you need them: `/bin/sh -c "df / | grep -q disk"`.
+- `interval` is in seconds, 300 if left out. A command that takes longer than 30 seconds, or than its
+  interval, is stopped and counts as not working.
 - A dot that is always red can also mean that the program's path is wrong: try the command in Terminal.
 - The commands run with your account's rights, so only add ones you trust. Changing any setting here
   runs all checks again.

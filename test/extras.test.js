@@ -550,6 +550,7 @@ test('splitCommand: words, quotes and escapes, and nothing a shell would do', ()
   assert.deepEqual(f('/bin/sh -c "a | b \\"c\\" $x" \'d "e\''), ['/bin/sh', '-c', 'a | b "c" $x', 'd "e']);
   assert.deepEqual(f('/a\\ b/c "" x"y z"\'\''), ['/a b/c', '', 'xy z']);
   assert.deepEqual(f('/x "a\\nb" $(rm) ; > *'), ['/x', 'a\\nb', '$(rm)', ';', '>', '*']);
+  assert.deepEqual(f('/x "\\$a \\`b\\`"'), ['/x', '$a `b`']);
   for (const bad of ['', '  ', 'ping x', '~/x', '/x "a', "/x 'a", '/x \\', '/', '/x\na']) assert.equal(f(bad), null, JSON.stringify(bad));
 });
 
@@ -578,5 +579,18 @@ test('Extras: Statuslets restarts when a check changes', () => {
   w.config.extras.Statuslets.checks[0].command = '/b';
   w.ex.sync();
   assert.deepEqual(w.take(), ['Statuslets stop', 'Statuslets start']);
-  assert.equal(w.loaded.Statuslets.statuslets[0].command, '/b');
+});
+
+test('Extras: a status check runs its command with a time limit, and says whether it worked', async () => {
+  const checks = [{ name: 'A', command: '/a "b c"' }, { name: 'B', command: '/b', interval: 10 }];
+  const w = world({ Statuslets: { enabled: true, checks } }, { installed: ['Statuslets'] });
+  w.ex.start();
+  const [a, b] = w.loaded.Statuslets.statuslets;
+  assert.equal(a.command, undefined, 'the Spoon would prefer it to the check');
+  assert.deepEqual([a.name, a.interval, b.interval], ['A', 300, 10]);
+  const calls = [];
+  global.hs.task.runAsync = (...c) => { calls.push(c); return c[0] === '/a' ? Promise.resolve({}) : Promise.reject(new Error('1')); };
+  assert.equal(await a.check(), true);
+  assert.equal(await b.check(), false);
+  assert.deepEqual(calls, [['/a', ['b c'], { timeout: 30 }], ['/b', [], { timeout: 10 }]]);
 });

@@ -114,7 +114,7 @@ const CATALOG = [
     name: 'Statuslets', title: 'Status lights',
     about: 'Small labeled dots in the bottom-right corner of the main display, each showing whether a command works.',
     options: [
-      { key: 'checks', label: 'Checks', hint: 'Each command runs as soon as this is on, then again and again. It works if its exit code is 0. No shell is involved, so | > $ and * are plain characters.', kind: 'list', def: [], add: 'Add Check', fields: [
+      { key: 'checks', label: 'Checks', hint: 'Each command runs as soon as this is on, then again and again. It works if its exit code is 0. No shell is involved, so | > $ * and ~ are plain characters.', kind: 'list', def: [], add: 'Add Check', fields: [
         { key: 'name', label: 'Name', kind: 'text', width: 130, pattern: '^[^\\x00-\\x1f]{1,40}$', must: 'must be a name of at most 40 characters' },
         { key: 'command', label: 'Command', hint: 'with the full path of the program', kind: 'command', required: true },
         { key: 'interval', label: 'Every (s)', kind: 'number', def: CHECK_EVERY, min: 5, max: 86400, step: 5, width: 80 },
@@ -165,14 +165,14 @@ function spoonConfig(name, v) {
 }
 
 // A command line as [path, argument...], or null if it isn't one. Quotes and \ keep spaces together, as in
-// Terminal, but no shell runs it: | > $ and * are plain characters.
+// Terminal, but no shell runs it: | > $ * and ~ are plain characters.
 function splitCommand(line) {
   const out = [];
   let word = null;
   let quote = '';
   for (let i = 0; i < line.length; i++) {
     const c = line[i];
-    if (quote !== "'" && c === '\\' && (!quote || '"\\'.includes(line[i + 1]))) {
+    if (quote !== "'" && c === '\\' && (!quote || '"\\$`'.includes(line[i + 1]))) {
       if (++i === line.length) return null;
       word = (word || '') + line[i];
     } else if (quote) { if (c === quote) quote = ''; else word += c; }
