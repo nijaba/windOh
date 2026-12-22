@@ -4,8 +4,10 @@
 
 const X = require('../core/extras.js');
 const S = require('../core/settings.js');
+const sys = require('./system.js');
 
 const K = S.kit();
+const SEAL_PLUGINS = __dirname + '/../seal';
 const INSTALL_QUIET = 30;   // seconds after an install in which its files don't cause a reload
 
 // These outlive windOh being stopped and started again, as hs.spoons and downloads do.
@@ -20,6 +22,7 @@ class Extras {
     this.running = new Set();
     this.hidden = new Set();    // hidden with the shortcut, until pressed again
     this.paused = new Set();    // hidden by windOh for a moment (keyboard mode)
+    this.applied = {};          // name -> the settings it last got, as JSON
     this.hotkeys = [];
     this.timer = null;
     for (const x of X.CATALOG) this.status[x.name] = { state: 'off' };
@@ -68,12 +71,24 @@ class Extras {
       ours.add(x.name);
     }
     const sp = hs.spoons[x.name];
-    Object.assign(sp, X.values(this.config, x));
+    const settings = X.spoonConfig(x.name, X.values(this.config, x));
+    Object.assign(sp, settings);
+    if (x.name === 'Seal') this.setUpSeal(sp);
+    const json = JSON.stringify(settings);
+    if (x.restart && this.running.has(x.name) && this.applied[x.name] !== json) this.setRunning(x.name, false);
+    this.applied[x.name] = json;
     if (x.name === 'ConfigReloader') sp.onReload = paths => !X.onlyOurInstalls(paths, this.recentInstalls());
     if (this.running.has(x.name)) { if (typeof sp.refresh === 'function') sp.refresh(); }
     else this.setRunning(x.name, !this.hidden.has(x.name) && !this.paused.has(x.name));
     this.status[x.name] = { state: 'on' };
     if (typeof sp.isRunning === 'function' && !sp.isRunning()) throw new Error('it did not start; the Hammerspoon Console says why');
+  }
+
+  // The launcher also lists windOh's actions and layouts, through the plugin in seal/.
+  setUpSeal(sp) {
+    if (!sp.pluginSearchPaths.includes(SEAL_PLUGINS)) sp.pluginSearchPaths = sp.pluginSearchPaths.concat(SEAL_PLUGINS);
+    sp.windoh_rows = (text, all) => (this.stopped ? [] : X.matchRows(this.spoon.ui.choices(), text, all));
+    sp.windoh_run = row => { if (!this.stopped) this.spoon.perform(row); };
   }
 
   install(x) {
@@ -142,7 +157,20 @@ class Extras {
 
   press(x) {
     if (this.status[x.name].state !== 'on') return;
-    if (x.hotkey.does === 'show') { try { hs.spoons[x.name].show(); } catch (e) { this.fail(x, e); this.tell(); } return; }
+    const need = X.missing(this.config, x);
+    // Without an address it can still end a session that is open.
+    const sp = hs.spoons[x.name];
+    if (need && !(typeof sp.isConnected === 'function' && sp.isConnected())) return this.spoon.ui.alert(x.title + ': fill in "' + need + '" in windOh Settings, Extras');
+    if (x.hotkey.does !== 'hide') {
+      if (x.name === 'Seal') {
+        this.spoon.ui.pickerWin = sys.focusedId();   // act on the window that was in front
+        // Both take plain keys, which now belong to the launcher.
+        this.spoon.keyboardMode.exit();
+        this.spoon.palette.close();
+      }
+      try { sp[x.hotkey.does](); } catch (e) { this.fail(x, e); this.tell(); }
+      return;
+    }
     if (this.hidden.delete(x.name)) this.wake(x.name);
     else { this.hidden.add(x.name); this.setRunning(x.name, false); }
   }

@@ -459,3 +459,32 @@ watching and no reload; options and colors reach the Spoons; wrong values are re
 shortcuts, keyboard mode, the emergency stop, a reload on editing a `.js` file, starting with
 extras already on, and a Spoon loaded by `init.js`. The shortcuts were pressed before the review
 fixes; after them, only that they are registered was checked.
+
+## Iteration 11: Seal and ScreenSharing (v0.7.0, 2026-12-22)
+
+**Why:** the second step of the extras the owner asked for.
+
+**What changed**
+- **Seal**, a launcher (⌃⌥⌘ A): apps, a calculator, and windOh's own actions and layouts, through a
+  small plugin in `seal/`. `win` lists them all. Files, VPN, screenshots and clipboard history are
+  there too, off until turned on. Clipboard history isn't saved to disk unless asked.
+- **ScreenSharing** (⌃⌥⌘ C): connects to one Mac, or ends the session. It needs the address first.
+- The Extras tab has new kinds of options: switches, choices and text, checked before saving.
+- 6 new tests (339 pass).
+
+**Sonnet's review (pass with fixes)**
+- Opening Seal in keyboard mode left keyboard mode taking the letters. It now ends first.
+- With the address cleared, an open session couldn't be ended any more. Now it can.
+- The README and settings now say that saving the clipboard history also saves what it already
+  holds, and that a file in `seal_plugins` can replace a part.
+
+**Checked on screen:** both install and start; the launcher lists windOh's actions, ends keyboard
+mode and moves the window that was in front; changed options take effect; the emergency stop. For
+ScreenSharing, the link it opens was checked without opening it: no real session was tried, as
+there was no second Mac to test with.
+
+**Testing next to other projects:** TaskMenu is built on the same Mac. On-screen tests now hold a
+lock both projects can use (`dev/screen-lock.sh`), wait while an Xcode test runs, leave TaskMenu and
+Simulator windows alone, and stop if the test window isn't in front. The first run acted on a save
+prompt instead of the test window, caused by a stray letter typed into the test document, so test
+documents are now locked. `dev/hs-switch.sh` only quits a Hammerspoon it started itself.

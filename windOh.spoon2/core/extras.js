@@ -13,8 +13,10 @@ const MODS = ['ctrl', 'alt', 'shift', 'cmd'];
 // The commit was read and tried before it was put here. Do the same before changing it.
 const CMSJ = { author: 'Chris Jones', source: 'cmsj/Spoons2', ref: '59c179a0ffad418d9a58444a2e558e0dba4e32dd' };
 
-// option kinds: color ("#RRGGBB"), colors (a list of them), number.
-// hotkey.does: "toggle" shows or hides it; "show" calls the Spoon's show().
+// option kinds: color ("#RRGGBB"), colors (a list of them), number, check, choice (one of
+// choices: [[value, label]]), text (matching pattern, or empty). "when" names a check that must be
+// on for the option to matter. "needs" on an extra names a text it can't work without.
+// hotkey.does: the Spoon's function to call, or "hide" to stop it until pressed again.
 const CATALOG = [
   Object.assign({
     name: 'FocusBorder', title: 'Border around the active window',
@@ -24,7 +26,7 @@ const CATALOG = [
       { key: 'width', label: 'Thickness', kind: 'number', def: 4, min: 1, max: 30, step: 1, unit: 'pt' },
       { key: 'radius', label: 'Corner radius', hint: '0 is square.', kind: 'number', def: 16, min: 0, max: 60, step: 1, unit: 'pt' },
     ],
-    hotkey: { label: 'Show or hide the border', def: [HYPER, 'b'], does: 'toggle' },
+    hotkey: { label: 'Show or hide the border', def: [HYPER, 'b'], does: 'hide' },
   }, CMSJ),
   Object.assign({
     name: 'MouseCircle', title: 'Pointer finder',
@@ -45,6 +47,35 @@ const CATALOG = [
     ],
     hotkey: null,
   }, CMSJ),
+  Object.assign({
+    name: 'Seal', title: 'Launcher',
+    about: 'Type to open apps, calculate, or run your windOh actions and layouts. Some parts have a keyword to type first.',
+    options: [
+      { key: 'apps', label: 'Apps', kind: 'check', def: true },
+      { key: 'calc', label: 'Calculator', hint: 'Return copies the result.', kind: 'check', def: true },
+      { key: 'windoh', label: 'windOh actions and layouts', hint: 'Type part of a name, or "win" to list them all.', kind: 'check', def: true },
+      { key: 'filesearch', label: 'Files in your home folder', hint: 'Keyword: file', kind: 'check', def: false },
+      { key: 'vpn', label: 'Connect a VPN', hint: 'Keyword: vpn', kind: 'check', def: false },
+      { key: 'screencapture', label: 'Screenshot to the clipboard', hint: 'Keyword: cap', kind: 'check', def: false },
+      { key: 'pasteboard', label: 'Clipboard history', hint: 'Keyword: pb. Skips what password managers mark as secret.', kind: 'check', def: false },
+      { key: 'historySize', label: 'Entries to keep', kind: 'number', def: 1000, min: 10, max: 10000, step: 10, integer: true, when: 'pasteboard' },
+      { key: 'saveHistory', label: 'Keep the clipboard history after a restart', hint: 'Saves what is in the history and everything you copy next, unencrypted, in a file only your account can read.', kind: 'check', def: false, when: 'pasteboard' },
+    ],
+    hotkey: { label: 'Open the launcher', def: [HYPER, 'a'], does: 'toggle' },
+    restart: true,   // reads its settings only when it starts
+  }, CMSJ),
+  Object.assign({
+    name: 'ScreenSharing', title: 'Screen sharing with another Mac',
+    about: 'The shortcut connects to one Mac, or ends the session. The password stays in Screen Sharing and your keychain.',
+    options: [
+      { key: 'host', label: 'Address of the Mac', hint: 'A name or IP address, such as studio.local.', kind: 'text', def: '', pattern: '^([A-Za-z0-9_]([A-Za-z0-9._-]*[A-Za-z0-9_.])?|\\[[0-9A-Fa-f:.]+\\])(:[0-9]{1,5})?$', must: 'must be a name or IP address, such as "studio.local"; IPv6 goes in [ ]' },
+      { key: 'user', label: 'User name on that Mac', hint: 'Lets Screen Sharing find the saved password.', kind: 'text', def: '', pattern: '^[^\\x00-\\x1f]{1,255}$', must: 'must be a user name' },
+      { key: 'mode', label: 'Type', kind: 'choice', def: 'highPerformance', choices: [['highPerformance', 'High Performance: its own display'], ['standard', 'Standard: what that Mac shows']] },
+      { key: 'fullscreen', label: 'Full screen once connected', kind: 'check', def: true },
+    ],
+    needs: 'host',
+    hotkey: { label: 'Connect or disconnect', def: [HYPER, 'c'], does: 'toggle' },
+  }, CMSJ),
 ];
 
 function isObject(v) { return v != null && typeof v === 'object' && !Array.isArray(v); }
@@ -58,6 +89,29 @@ function values(config, x) {
   const r = {};
   for (const o of x.options) r[o.key] = JSON.parse(JSON.stringify(e[o.key] !== undefined ? e[o.key] : o.def));
   return r;
+}
+
+// The properties to set on the Spoon for those values. Most Spoons use the same names.
+function spoonConfig(name, v) {
+  if (name === 'Seal') {
+    // Parts with a keyword first, so the keyword wins.
+    const parts = ['pasteboard', 'filesearch', 'vpn', 'screencapture', 'calc', 'apps', 'windoh'];
+    return { plugins: parts.filter(p => v[p]), pasteboard_historySize: v.historySize, pasteboard_saveHistory: v.saveHistory };
+  }
+  if (name === 'ScreenSharing') return Object.assign({}, v, { host: v.host || null, user: v.user || null });
+  return v;
+}
+
+// The label of the text it needs and doesn't have yet, or null.
+function missing(config, x) {
+  return x.needs && !values(config, x)[x.needs] ? x.options.find(o => o.key === x.needs).label : null;
+}
+
+// The launcher's windOh rows: every word typed is in the name (or, with all, in the description).
+function matchRows(rows, text, all) {
+  const words = String(text).toLowerCase().split(/\s+/).filter(Boolean);
+  const hit = rows.filter(r => { const t = (r.text + (all ? ' ' + (r.subText || '') : '')).toLowerCase(); return words.every(w => t.includes(w)); });
+  return all ? hit : hit.slice(0, 9);
 }
 
 // Its shortcut, or null.
@@ -74,7 +128,10 @@ const isColor = v => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
 function optionProblem(o, v) {
   if (o.kind === 'color') return isColor(v) ? null : 'must be a color such as "#FF8800"';
   if (o.kind === 'colors') return Array.isArray(v) && v.length >= 1 && v.length <= 6 && v.every(isColor) ? null : 'must be a list of 1 to 6 colors such as "#FF8800"';
-  return typeof v === 'number' && isFinite(v) && v >= o.min && v <= o.max ? null : 'must be a number from ' + o.min + ' to ' + o.max;
+  if (o.kind === 'check') return typeof v === 'boolean' ? null : 'must be true or false';
+  if (o.kind === 'choice') return o.choices.some(c => c[0] === v) ? null : 'must be one of ' + o.choices.map(c => '"' + c[0] + '"').join(', ');
+  if (o.kind === 'text') return v === '' || (typeof v === 'string' && new RegExp(o.pattern).test(v)) ? null : o.must;
+  return typeof v === 'number' && isFinite(v) && v >= o.min && v <= o.max && (!o.integer || Number.isInteger(v)) ? null : 'must be a ' + (o.integer ? 'whole ' : '') + 'number from ' + o.min + ' to ' + o.max;
 }
 
 // Extras windOh doesn't know (from a later version) and unknown keys are left alone.
@@ -107,4 +164,4 @@ function onlyOurInstalls(paths, names) {
   return paths.length > 0 && paths.every(p => names.some(n => p.startsWith('Spoons/' + n + '/') || p.startsWith('Spoons/' + n + '.spoon2/')));
 }
 
-module.exports = { CATALOG, find, isEnabled, values, hotkeyOf, sourceURL, extrasProblem, onlyOurInstalls };
+module.exports = { CATALOG, find, isEnabled, values, spoonConfig, missing, matchRows, hotkeyOf, sourceURL, extrasProblem, onlyOurInstalls };

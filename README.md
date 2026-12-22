@@ -13,7 +13,7 @@ setups are welcome in the [issues](https://github.com/nijaba/windOh/issues).
 Install the Spoon once, from the Hammerspoon 2 Console:
 
 ```js
-hs.spoons.install('windOh', { source: 'nijaba/windOh', ref: 'v0.6.0' })
+hs.spoons.install('windOh', { source: 'nijaba/windOh', ref: 'v0.7.0' })
 ```
 
 Then load and start it in `~/.config/hammerspoon2/init.js`:
@@ -257,8 +257,10 @@ in the settings window's Extras tab.
 | [FocusBorder](https://github.com/cmsj/Spoons2) | Draws a border around the active window | ⌃⌥⌘ B shows or hides it |
 | [MouseCircle](https://github.com/cmsj/Spoons2) | Shows where the pointer is | ⌃⌥⌘ M |
 | [ConfigReloader](https://github.com/cmsj/Spoons2) | Reloads Hammerspoon when a `.js` file in its config folder changes, such as `init.js` or a Spoon | |
+| [Seal](https://github.com/cmsj/Spoons2) | A launcher for apps, sums and windOh's own actions and layouts | ⌃⌥⌘ A |
+| [ScreenSharing](https://github.com/cmsj/Spoons2) | Connects to another Mac, or ends the session | ⌃⌥⌘ C |
 
-All three are by Chris Jones, under the MIT license.
+All five are by Chris Jones, under the MIT license.
 
 - **None of their code is in windOh.** Turning one on downloads it from its author's repository
   the first time, at one exact commit that was checked for windOh. A Spoon runs with all of
@@ -281,6 +283,37 @@ In the settings file, a missing option means the default, and `"hotkey": null` m
 ```
 
 `MouseCircle` also has `colors`, `dimAlpha`, `spotlightRadius` and `holdTime`.
+
+### Seal
+
+Type part of an app, action or layout name, or a sum such as `12*7`. An action applies to the
+window that was in front. Type `win` to list all windOh actions and layouts. These parts are off
+until you turn them on:
+
+| Part | Keyword | In the settings file |
+| --- | --- | --- |
+| Files in your home folder | `file` | `filesearch` |
+| Connect a VPN | `vpn` | `vpn` |
+| Screenshot to the clipboard | `cap` | `screencapture` |
+| Clipboard history | `pb` | `pasteboard`, `historySize`, `saveHistory` |
+
+Clipboard history skips what password managers mark as secret, and is forgotten when Hammerspoon
+restarts, not when you turn it off. With `saveHistory` on, everything else you copy, and what the
+history already holds, is kept unencrypted in
+`~/.config/hammerspoon2/Seal_pasteboard_history.json`. Turning it off later doesn't delete that
+file.
+
+A file in `~/.config/hammerspoon2/seal_plugins` with the name of one of these parts, such as
+`calc.js`, replaces it. To use plugins of your own with other names, load Seal from your `init.js`.
+
+### ScreenSharing
+
+Fill in the address of the other Mac (`host`), which must have Screen Sharing turned on. With the
+user name (`user`) too, Screen Sharing can use the password you saved in it; windOh never sees
+passwords. `mode` is `highPerformance` or `standard`, and `fullscreen` is on by default.
+
+If exactly one session is open, the shortcut ends it, even one to another Mac that you opened
+yourself.
 
 ## Links
 

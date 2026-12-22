@@ -97,11 +97,12 @@ function world(extras, opts) {
   const o = opts || {};
   const log = [];
   const bound = [];
-  const spoon = name => ({ start() { log.push(name + ' start'); }, stop() { log.push(name + ' stop'); }, refresh() { log.push(name + ' refresh'); }, show() { log.push(name + ' show'); } });
+  const spoon = name => ({ start() { log.push(name + ' start'); }, stop() { log.push(name + ' stop'); }, refresh() { log.push(name + ' refresh'); }, show() { log.push(name + ' show'); }, toggle() { log.push(name + ' toggle'); }, pluginSearchPaths: ['theirs'] });
   const disk = new Set(o.installed || []);
   let finish;
   const loaded = {};
   global.hs = {
+    window: { focusedWindow: () => (o.focused ? { id: o.focused } : null) },
     timer: { doAfter: (s, fn) => { fn(); return { stop() {} }; } },
     hotkey: { bind: (mods, key, fn) => { const hk = { key, fn, destroy() { bound.splice(bound.indexOf(hk), 1); } }; bound.push(hk); return hk; } },
     spoons: Object.assign(loaded, {
@@ -118,7 +119,7 @@ function world(extras, opts) {
   if (o.users) for (const n of o.users) loaded[n] = spoon(n);
   delete require.cache[require.resolve('../windOh.spoon2/hs/extras.js')];
   const { Extras } = require('../windOh.spoon2/hs/extras.js');
-  const windOh = { store: { config: Object.assign(C.defaultConfig(), { extras }) }, settings: { recording: false, refreshExtras() { log.push('tell'); } } };
+  const windOh = { store: { config: Object.assign(C.defaultConfig(), { extras }) }, ui: { alert(t) { log.push('alert ' + t); }, choices: () => [{ text: 'Left Half', subText: 'Halves · Grid 2×1', kind: 'action', name: 'Left Half', winId: windOh.ui.pickerWin }, { text: 'Home', subText: 'Layout · 3 windows', kind: 'apply', name: 'Home' }] }, keyboardMode: { exit() { log.push('keyboard mode ends'); } }, palette: { close() {} }, perform(r) { log.push('perform ' + r.name + ' ' + r.winId); }, settings: { recording: false, refreshExtras() { log.push('tell'); } } };
   const ex = new Extras(windOh);
   return { again: () => new Extras(windOh), ex, log, bound, windOh, loaded, finish: e => finish(e), config: windOh.store.config, take: () => log.splice(0).filter(l => l !== 'tell') };
 }
@@ -271,4 +272,87 @@ test('Extras: one that is not running does not keep its shortcut from another', 
   w.ex.start();
   assert.equal(w.ex.status.MouseCircle.clash, undefined);
   assert.equal(w.bound.length, 1);
+});
+
+test('Seal: the parts that are on, keyword parts first', () => {
+  const seal = X.find('Seal');
+  const cfg = e => X.spoonConfig('Seal', X.values({ extras: { Seal: e } }, seal));
+  assert.deepEqual(cfg({}), { plugins: ['calc', 'apps', 'windoh'], pasteboard_historySize: 1000, pasteboard_saveHistory: false });
+  assert.deepEqual(cfg({ pasteboard: true, vpn: true, apps: false, saveHistory: true, historySize: 50 }),
+    { plugins: ['pasteboard', 'vpn', 'calc', 'windoh'], pasteboard_historySize: 50, pasteboard_saveHistory: true });
+});
+
+test('ScreenSharing: the address goes into a link, so only names and IP addresses pass', () => {
+  for (const host of ['studio', 'studio.local', '192.168.1.5', 'my_mac-2.local.', 'studio.local:5901', '[fe80::1]:5900', '']) {
+    assert.equal(X.extrasProblem({ ScreenSharing: { host } }), null, host);
+  }
+  for (const host of ['a b', 'x?quality=low', 'me@studio', 'vnc://studio', 'a/b', '-x', 'studio:', 'a\n', 5, null]) {
+    assert.match(X.extrasProblem({ ScreenSharing: { host } }) || '', /host" must be a name or IP address/, String(host));
+  }
+  assert.equal(X.extrasProblem({ ScreenSharing: { user: 'José Müller' } }), null);
+  assert.match(X.extrasProblem({ ScreenSharing: { mode: 'fast' } }), /must be one of "highPerformance", "standard"/);
+  assert.match(X.extrasProblem({ Seal: { apps: 1 } }), /must be true or false/);
+  assert.match(X.extrasProblem({ Seal: { historySize: 10.5 } }), /must be a whole number/);
+  assert.deepEqual(X.spoonConfig('ScreenSharing', X.values({}, X.find('ScreenSharing'))), { host: null, user: null, mode: 'highPerformance', fullscreen: true });
+});
+
+test('matchRows: words in any order; descriptions only when listing', () => {
+  const rows = [{ text: 'Left Half', subText: 'Halves · Grid' }, { text: 'Home', subText: 'Layout · 3 windows' }];
+  const names = (t, all) => X.matchRows(rows, t, all).map(r => r.text);
+  assert.deepEqual(names('half left'), ['Left Half']);
+  assert.deepEqual(names('layout'), []);
+  assert.deepEqual(names('layout', true), ['Home']);
+  assert.deepEqual(names('', true), ['Left Half', 'Home']);
+  assert.equal(X.matchRows(Array(20).fill(rows[0]), 'left').length, 9);
+});
+
+test('Extras: Seal lists windOh\'s rows and acts on the window that was in front', () => {
+  const w = world({ Seal: { enabled: true } }, { installed: ['Seal'], focused: 42 });
+  w.ex.start();
+  const sp = w.loaded.Seal;
+  assert.equal(sp.pluginSearchPaths[0], 'theirs');
+  assert.equal(sp.pluginSearchPaths.length, 2);
+  // The real plugin, set up the way Seal does it.
+  const plugin = require(sp.pluginSearchPaths[1] + '/windoh.js');
+  const ctx = { settings: Object.assign({}, plugin.defaults, { rows: sp.windoh_rows, run: sp.windoh_run }) };
+  w.take();
+  w.bound[0].fn();
+  assert.deepEqual(w.take(), ['keyboard mode ends', 'Seal toggle']);
+  assert.equal(plugin.query('saf', '', ctx), null);
+  assert.equal(plugin.query('win', '', ctx).length, 2);
+  assert.equal(plugin.bare('', ctx), null);
+  plugin.select(plugin.bare('left', ctx)[0], ctx);
+  assert.deepEqual(w.take(), ['perform Left Half 42']);
+  w.ex.stop();
+  assert.deepEqual(plugin.query('win', '', ctx), []);
+});
+
+test('Extras: Seal restarts when its settings change, and only then', () => {
+  const w = world({ Seal: { enabled: true } }, { installed: ['Seal'] });
+  w.ex.start();
+  delete w.loaded.Seal.refresh;
+  w.take();
+  w.ex.sync();
+  assert.deepEqual(w.take(), []);
+  w.config.extras.Seal.vpn = true;
+  w.ex.sync();
+  assert.deepEqual(w.take(), ['Seal stop', 'Seal start']);
+  assert.equal(w.loaded.Seal.pluginSearchPaths.length, 2);
+});
+
+test('Extras: ScreenSharing asks for the address before connecting anywhere', () => {
+  const w = world({ ScreenSharing: { enabled: true } }, { installed: ['ScreenSharing'] });
+  w.ex.start();
+  w.take();
+  w.bound[0].fn();
+  assert.deepEqual(w.take(), ['alert Screen sharing with another Mac: fill in "Address of the Mac" in windOh Settings, Extras']);
+  w.config.extras.ScreenSharing.host = 'studio.local';
+  w.ex.sync(); w.take();
+  w.bound[0].fn();
+  assert.deepEqual(w.take(), ['ScreenSharing toggle']);
+  delete w.config.extras.ScreenSharing.host;
+  w.loaded.ScreenSharing.isConnected = () => true;
+  w.ex.sync(); w.take();
+  w.bound[0].fn();
+  assert.deepEqual(w.take(), ['ScreenSharing toggle'], 'can still end an open session');
 });
