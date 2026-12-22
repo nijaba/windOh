@@ -240,6 +240,11 @@ Everything is in the windOh menu bar menu. The hotkeys above do the same things.
 You can also rename and delete layouts from the menu. "Arrange Automatically" in the menu turns
 the automatic arrangement on or off.
 
+**Spaces:** windOh arranges the windows on the Spaces you can see, and can't move a window from
+one Space to another. When you unplug a display, macOS can keep that display's windows on a Space
+of their own. They are still open, so swipe between Spaces to reach them. When you plug the
+display back in, macOS brings them back.
+
 ## Links
 
 These links work from Terminal (`open`), Shortcuts or other apps. Encode spaces and special

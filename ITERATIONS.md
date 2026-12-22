@@ -410,3 +410,18 @@ its features.
 **Checked on screen:** all 21 action and chain checks pass on two TextEdit test windows, among
 them a `together` chain, a settings file whose Thirds chain still says `loopPerWindow`, and a new
 chain written with that old name.
+
+## Unplug test with v0.5.3 (2026-12-22)
+
+The owner unplugged both external displays and plugged them back in, with a read-only script
+noting where every window was each second.
+
+- **Unplug:** the layout for one display applied by itself about 3 seconds after the last external display went.
+- **Spaces:** the other five windows were not in the stack. macOS had turned each display's desktop
+  into its own Space on the MacBook, and windOh can't move windows between Spaces. The README now
+  says so.
+- **Replug:** the layout for three displays applied by itself 4 to 5 seconds after the displays settled, and all ten
+  windows were back in place. macOS had already put most of them back before that.
+- **Open question:** within 3 seconds three apps' windows went from their exact places back to
+  the sizes they had before the unplug, at most 25 points off. Whether macOS or the apps do this
+  is not known.
