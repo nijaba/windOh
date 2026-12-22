@@ -594,3 +594,19 @@ test('Extras: a status check runs its command with a time limit, and says whethe
   assert.equal(await b.check(), false);
   assert.deepEqual(calls, [['/a', ['b c'], { timeout: 30 }], ['/b', [], { timeout: 10 }]]);
 });
+
+// ---- Caffeine --------------------------------------------------------------------------------
+
+test('Extras: the Caffeine shortcut says whether the display stays awake', () => {
+  const w = world({ Caffeine: { enabled: true } }, { installed: ['Caffeine'] });
+  let awake = false;
+  global.hs.power = { isSleepPrevented: () => awake };
+  w.ex.start();
+  assert.deepEqual(w.take(), ['Caffeine start'], 'it starts without keeping the display awake');
+  w.loaded.Caffeine.toggle = () => { awake = !awake; };
+  w.bound[0].fn();
+  w.bound[0].fn();
+  assert.deepEqual(w.take(), ['alert The display stays awake', 'alert The display can sleep']);
+  w.ex.stop();
+  assert.deepEqual(w.take(), ['Caffeine stop']);
+});

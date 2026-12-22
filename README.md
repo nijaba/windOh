@@ -13,7 +13,7 @@ setups are welcome in the [issues](https://github.com/nijaba/windOh/issues).
 Install the Spoon once, from the Hammerspoon 2 Console:
 
 ```js
-hs.spoons.install('windOh', { source: 'nijaba/windOh', ref: 'v0.7.1' })
+hs.spoons.install('windOh', { source: 'nijaba/windOh', ref: 'v0.11.0' })
 ```
 
 Then load and start it in `~/.config/hammerspoon2/init.js`:
@@ -262,8 +262,9 @@ in the settings window's Extras tab.
 | [AppHotkeys](https://github.com/cmsj/Spoons2) | Opens, shows or hides an app | Yours, one per app |
 | [URLDispatcher](https://github.com/cmsj/Spoons2) | Opens each link in the browser you chose for its site | |
 | [Statuslets](https://github.com/cmsj/Spoons2) | Shows small lights that say whether something works, such as your internet connection | |
+| [Caffeine](https://github.com/cmsj/Spoons2) | A cup in the menu bar that keeps the display awake | ⌃⌥⌘ N |
 
-All eight are by Chris Jones, under the MIT license.
+All nine are by Chris Jones, under the MIT license.
 
 - **None of their code is in windOh.** Turning one on downloads it from its author's repository
   the first time, at one exact commit that was checked for windOh. A Spoon runs with all of
@@ -393,6 +394,13 @@ display, beside the Dock.
 - The commands run with your account's rights, so only add ones you trust. Changing any setting here
   runs all checks again.
 - Also: `ok`, `fail` and `textColor` (colors), `textSize`, and `backdrop` (true or false).
+
+### Caffeine
+
+Click the cup in the menu bar, or press the shortcut, to keep the display awake; do it again to let it
+sleep. The cup is full while the display is kept awake. It starts empty each time Hammerspoon starts,
+and the emergency stop lets the display sleep again. It doesn't change what closing a MacBook's
+lid does.
 
 ## Links
 

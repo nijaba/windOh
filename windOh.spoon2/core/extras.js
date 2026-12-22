@@ -128,6 +128,12 @@ const CATALOG = [
     hotkey: null,
     restart: true,   // reads its settings only when it starts
   }, CMSJ),
+  Object.assign({
+    name: 'Caffeine', title: 'Keep the display awake',
+    about: 'Adds a cup to the menu bar. Click it to keep the display awake: the cup is then full. Click again to let it sleep. It starts empty.',
+    options: [],
+    hotkey: { label: 'Keep awake or let sleep', def: [HYPER, 'n'], does: 'toggle' },
+  }, CMSJ),
 ];
 
 function isObject(v) { return v != null && typeof v === 'object' && !Array.isArray(v); }
