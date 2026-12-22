@@ -12,8 +12,7 @@ const INSTALL_QUIET = 30;   // seconds after an install in which its files don't
 
 // These outlive windOh being stopped and started again, as hs.spoons and downloads do.
 const ours = new Set();       // Spoons windOh loaded
-// Once URLDispatcher was used, Hammerspoon may be the default browser, and a link it gets while nothing
-// takes links would be lost. This opens it in the fallback browser. It stays after the emergency stop.
+// While Hammerspoon is the default browser, a link it gets while nothing takes links would be lost. This opens it in the fallback browser. It stays after the emergency stop.
 let linksFor = null;          // the Extras whose settings say where
 const catchLink = (scheme, host, params, url) => linksFor.openLink(url);
 const installs = new Map();   // name -> {at: when windOh last installed it, work: the download, while it runs}
@@ -98,6 +97,8 @@ class Extras {
   }
 
   setUpLinks(sp) {
+    const cb = hs.urlevent.httpCallback;
+    if (!this.running.has('URLDispatcher') && cb != null && cb !== catchLink) throw new Error('something else in your Hammerspoon setup already takes links (hs.urlevent.httpCallback)');
     const v = X.values(this.config, X.find('URLDispatcher'));
     const to = (id, profile) => url => this.openLink(url, id, profile);
     sp.configure({
@@ -119,7 +120,9 @@ class Extras {
   }
 
   catchLinks() {
-    if (!(this.config.extras || {}).URLDispatcher || this.status.URLDispatcher.state === 'yours') return;
+    if (this.status.URLDispatcher.state === 'yours') return;
+    // Not only when the settings name it: a settings file with an error must not lose links.
+    if (!linksFor && !(this.config.extras || {}).URLDispatcher && !sys.linksHere()) return;
     linksFor = this;
     if (hs.urlevent.httpCallback == null) hs.urlevent.httpCallback = catchLink;
   }

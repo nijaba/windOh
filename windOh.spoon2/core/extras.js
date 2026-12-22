@@ -142,9 +142,19 @@ function spoonConfig(name, v) {
 function siteRegex(site) {
   const m = /^(?:https?:\/\/)?([^/:]+)(:[0-9]+)?(\/.*)?$/i.exec(site);
   const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const path = m[3] && m[3] !== '/' ? esc(m[3]).replace(/\\\*/g, '.*') : '';
+  // Links come with other letters encoded. "/team/" means the same as "/team".
+  const parts = (m[3] || '').replace(/\/+$/, '').replace(/[^\x00-\x7f]+/g, encodeURIComponent).split('*');
+  const end = '(?=[/?#]|$)';
+  let path = '';
+  let n = 0;
+  parts.forEach((p, i) => {
+    const text = esc(p) + (i === parts.length - 1 && p ? end : '');
+    if (!text) return;
+    // After a *, the first place the text is found counts, and is never given up: no slow searches.
+    path += i ? '(?=(.*?' + text + '))\\' + (++n) : text;
+  });
   // The end of the host is checked, so that example.com@other.site and example.com.other.site don't match.
-  return new RegExp('^https?://(?:[^/?#]*@)?(?:[^/?#@:]+\\.)?' + esc(m[1]) + (m[2] || '(?::[0-9]*)?') + '(?=[/?#]|$)' + path + (/[^/*]$/.test(path) ? '(?=[/?#]|$)' : ''), 'i');
+  return new RegExp('^https?://(?:[^/?#]*@)?(?:[^/?#@:]+\\.)?' + esc(m[1]) + '\\.?' + (m[2] || '(?::[0-9]*)?') + end + path, 'i');
 }
 
 // macOS sometimes gives these in lower case.

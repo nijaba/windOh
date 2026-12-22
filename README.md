@@ -356,7 +356,8 @@ System Settings, Desktop & Dock: macOS then hands it every link.
 - The first row that matches wins. `example.com` includes its subdomains, `example.com/team` is only
   that part of the site, and `*` stands for anything.
 - `fallback` is the browser for all other links (Safari if you don't choose one). It also opens links
-  while URLDispatcher is off, after the emergency stop, and when a site's browser is gone.
+  while URLDispatcher is off, after the emergency stop, and when a site's browser is gone. If windOh
+  starts with an error in its settings file, links open in Safari until it is fixed.
 - A Chrome profile is the name of its folder, which must exist: open `chrome://version` in that
   profile and take the last part of "Profile Path", such as `Default` or `Profile 1`.
 - **Links need Hammerspoon.** While it is the default browser, a link clicked when Hammerspoon isn't
@@ -364,6 +365,8 @@ System Settings, Desktop & Dock: macOS then hands it every link.
   choose another default browser.
 - Links you click inside a browser stay in that browser. Rules can't depend on the app a link comes
   from: Hammerspoon 2.0.0-rc.1 doesn't say which app that is.
+- If your `init.js` already takes links with `hs.urlevent.httpCallback`, windOh leaves that alone and
+  URLDispatcher doesn't start.
 - URLDispatcher writes the links it handles to the Hammerspoon Console.
 
 ## Links

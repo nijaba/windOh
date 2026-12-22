@@ -102,7 +102,7 @@ function world(extras, opts) {
   let finish;
   const loaded = {};
   global.hs = {
-    urlevent: { httpCallback: null, openURLWithBundle: (url, id) => { log.push('open ' + url + ' in ' + id); return true; } },
+    urlevent: { httpCallback: o.callback || null, getDefaultHandler: () => o.browser || 'com.apple.safari', openURLWithBundle: (url, id) => { log.push('open ' + url + ' in ' + id); return true; } },
     application: { pathForBundleID: id => ((o.gone || []).includes(id) ? null : '/Applications/' + id + '.app') },
     task: { runAsync: (path, args) => { log.push(path + ' ' + args.join('|')); return o.openFails ? Promise.reject(new Error('no')) : Promise.resolve({}); } },
     window: { focusedWindow: () => (o.focused ? { id: o.focused } : null) },
@@ -424,12 +424,13 @@ test('siteRegex: a site, its subdomains and its parts, but not look-alikes', () 
     ['https://example.com/', 'https://example.com#top'], ['example.com', 'https://me:pw@example.com/'],
     ['example.com/team', 'https://example.com/team'], ['example.com/team', 'https://example.com/team/x'], ['example.com/team', 'https://example.com/team?x'],
     ['example.com/a*z', 'https://example.com/abcz/1'], ['example.com/a*', 'https://example.com/abc'], ['example.com/a+b?c=(1)', 'https://example.com/a+b?c=(1)'],
-    ['localhost:3000', 'http://localhost:3000/'],
+    ['localhost:3000', 'http://localhost:3000/'], ['example.com/team/', 'https://example.com/team'], ['example.com', 'https://example.com./x'],
+    ['example.com/café', 'https://example.com/caf%C3%A9/1'], ['example.com/*/b*c', 'https://example.com/a/b/bxc'], ['example.com/a**b', 'https://example.com/axb'],
   ]) assert.ok(hit(site, url), site + ' ' + url);
   for (const [site, url] of [
     ['example.com', 'https://example.com.evil.net/'], ['example.com', 'https://example.com@evil.net/'], ['example.com', 'https://example.com:1@evil.net/'],
     ['example.com', 'https://myexample.com/'], ['example.com', 'https://evil.net/example.com'], ['example.com', 'https://evil.net/?u=https://example.com/'],
-    ['example.com', 'https://examplexcom/'], ['example.com/team', 'https://example.com/teams'], ['localhost:3000', 'http://localhost:3001/'],
+    ['example.com', 'https://examplexcom/'], ['example.com/team', 'https://example.com/teams'], ['localhost:3000', 'http://localhost:3001/'], ['example.com/*/x', 'https://example.com/a/xy'],
   ]) assert.ok(!hit(site, url), site + ' ' + url);
 });
 
@@ -456,10 +457,11 @@ test('openWith: a link is always one argument, and only web links pass', () => {
 // The Spoon's own matching, in short.
 function dispatcher() {
   let patterns = [];
+  let started = false;
   return {
     configure(c) { patterns = c.urlPatterns; },
-    start() { global.hs.urlevent.httpCallback = (s, h, p, url) => patterns.find(x => x.regex.test(url)).handler(url); },
-    stop() { global.hs.urlevent.httpCallback = null; },
+    start() { started = true; global.hs.urlevent.httpCallback = (s, h, p, url) => patterns.find(x => x.regex.test(url)).handler(url); },
+    stop() { if (started) global.hs.urlevent.httpCallback = null; started = false; },
   };
 }
 function linkWorld(e, opts) {
@@ -509,4 +511,33 @@ test('Extras: links are left alone if the extra was never used, or is the user\'
   const v = world({ URLDispatcher: { enabled: true } }, { users: ['URLDispatcher'] });
   v.ex.start(); v.ex.stop();
   assert.equal(global.hs.urlevent.httpCallback, null);
+});
+
+test('siteRegex: a long link that does not match is refused quickly', () => {
+  const t = Date.now();
+  assert.equal(X.siteRegex('x.com/a*a*a*z').test('https://x.com/' + 'a'.repeat(20000)), false);
+  assert.ok(Date.now() - t < 500, (Date.now() - t) + ' ms');
+});
+
+test('Extras: links are not lost when the settings file lacks the extra or has an error', () => {
+  const w = world({}, { browser: 'net.tenshu.hammerspoon-2' });
+  w.ex.start();
+  global.hs.urlevent.httpCallback('https', '', {}, 'https://a.com/', -1);
+  assert.deepEqual(w.take(), ['open https://a.com/ in com.apple.Safari']);
+  const v = linkWorld({ enabled: true });
+  v.ex.start();
+  delete v.config.extras.URLDispatcher;
+  v.ex.sync();
+  assert.deepEqual(v.link('https://a.com/'), ['open https://a.com/ in com.apple.Safari']);
+});
+
+test('Extras: a link callback of the user\'s own is never replaced', () => {
+  const mine = () => {};
+  const w = linkWorld({ enabled: true }, { callback: mine });
+  w.ex.start();
+  assert.equal(w.ex.status.URLDispatcher.state, 'error');
+  assert.match(w.ex.status.URLDispatcher.error, /already takes links/);
+  w.config.extras.URLDispatcher.enabled = false;
+  w.ex.sync(); w.ex.stop();
+  assert.equal(global.hs.urlevent.httpCallback, mine);
 });
