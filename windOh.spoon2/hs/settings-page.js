@@ -754,6 +754,8 @@ function pageMain(K, ICONS) {
     const cell = (f, key, row, change, self) => {
       if (f.kind === 'hotkey') return recorder(key, () => row[f.key], v => change(f, v || undefined), { self });
       if (f.kind === 'browser') return selectEl(key, (row[f.key] ? [] : [[undefined, 'Choose…']]).concat(st.data.browsers), row[f.key], v => change(f, v), { 'aria-label': f.label, disabled: ro });
+      if (f.kind === 'number') return h('input', { type: 'number', id: nid(key), value: row[f.key] == null ? f.def : row[f.key], min: f.min, max: f.max, step: 'any', 'aria-label': f.label, disabled: ro,
+        onchange: e => change(f, e.target.value === '' ? undefined : Number(e.target.value)) });
       const known = f.suggest && st.data[f.suggest];
       const missing = known && known.length && row[f.key] && !known.includes(row[f.key]);
       // Take the suggested spelling: AppHotkeys tells upper and lower case apart.
@@ -769,14 +771,14 @@ function pageMain(K, ICONS) {
       save(rows.concat([clone(draft)]), 'Added').then(ok => { if (ok) { delete st.drafts[id]; render(); } });
     };
     return h('div', { class: 'rows' }, o.hint ? [h('div', {}, o.label), h('span', { class: 'about small' }, o.hint)] : null, h('table', { class: 'rules' },
-      h('tr', {}, o.fields.map(f => h('th', {}, f.label, f.hint ? ' (' + f.hint + ')' : '')), h('th', {})),
+      h('tr', {}, o.fields.map(f => h('th', { style: f.width ? 'width:' + f.width + 'px' : null }, f.label, f.hint ? ' (' + f.hint + ')' : '')), h('th', {})),
       rows.map((r, i) => h('tr', {},
         o.fields.map(f => h('td', {}, cell(f, id + '-' + i + '-' + f.key, r, (g, v) => { put(r, g, v); save(rows); }, { kind: 'extra', name: x.name, row: i }),
           f.kind === 'hotkey' ? h('span', { id: nid(id + '-' + i + '-clash') }, extraRowClash(x, i)) : null)),
         h('td', { style: 'white-space:nowrap;text-align:right' },
           h('button', { class: 'b icon', title: 'Move up', disabled: ro || i === 0, onclick: () => { rows.splice(i - 1, 0, rows.splice(i, 1)[0]); save(rows, 'Moved'); } }, '↑'), ' ',
           h('button', { class: 'b icon', title: 'Delete', disabled: ro, onclick: () => { rows.splice(i, 1); save(rows, 'Deleted "' + r[name.key] + '"'); } }, '−')))),
-      h('tr', {}, o.fields.map(f => h('td', {}, cell(f, id + '-new-' + f.key, draft, (g, v) => { put(draft, g, v); setStatus('', false); if (g.kind !== 'text') render(); }, null))),
+      h('tr', {}, o.fields.map(f => h('td', {}, cell(f, id + '-new-' + f.key, draft, (g, v) => { put(draft, g, v); setStatus('', false); if (g.kind === 'hotkey') render(); }, null))),
         h('td', { style: 'text-align:right' }, h('button', { class: 'b', id: nid(id + '-add'), disabled: ro, onclick: add }, o.add)))));
   }
 

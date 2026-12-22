@@ -8,6 +8,7 @@ const sys = require('./system.js');
 
 const K = S.kit();
 const SEAL_PLUGINS = __dirname + '/../seal';
+const CHECK_LIMIT = 30;     // seconds a status check may take
 const INSTALL_QUIET = 30;   // seconds after an install in which its files don't cause a reload
 
 // These outlive windOh being stopped and started again, as hs.spoons and downloads do.
@@ -16,6 +17,13 @@ const ours = new Set();       // Spoons windOh loaded
 let linksFor = null;          // the Extras whose settings say where
 const catchLink = (scheme, host, params, url) => linksFor.openLink(url);
 const installs = new Map();   // name -> {at: when windOh last installed it, work: the download, while it runs}
+
+// A check as a function: given the command itself, Statuslets never reads what it prints, so one that
+// prints a lot would hang for good. It ends before the next one starts.
+function statuslet(c) {
+  const limit = { timeout: Math.min(CHECK_LIMIT, c.interval) };
+  return { name: c.name, interval: c.interval, check: () => hs.task.runAsync(c.command, c.args, limit).then(() => true, () => false) };
+}
 
 class Extras {
   constructor(spoon) {
@@ -79,6 +87,7 @@ class Extras {
     Object.assign(sp, settings);
     if (x.name === 'Seal') this.setUpSeal(sp);
     if (x.name === 'URLDispatcher') this.setUpLinks(sp);
+    if (x.name === 'Statuslets') sp.statuslets = settings.statuslets.map(statuslet);
     const json = JSON.stringify(settings);
     if (x.restart && this.running.has(x.name) && this.applied[x.name] !== json) this.setRunning(x.name, false);
     this.applied[x.name] = json;
