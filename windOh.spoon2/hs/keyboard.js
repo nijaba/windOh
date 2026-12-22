@@ -58,6 +58,7 @@ class KeyboardMode {
     try {
       // Ends when another window comes to the front, or after the timeout; follows the window.
       this.watch = hs.timer.doEvery(0.25, () => this.tick());
+      if (this.spoon.extras) this.spoon.extras.pause('FocusBorder');   // one frame around the window is enough
       this.draw();
       // A modify tap: keys keyboard mode uses are taken; any other key ends it and goes through.
       const T = hs.eventtap.eventTypes;
@@ -81,6 +82,7 @@ class KeyboardMode {
     for (const c of [this.ring, this.sheet]) if (c) { try { c.destroy(); } catch (e) {} }
     this.ring = this.sheet = null;
     this.winId = null;
+    if (this.spoon.extras) this.spoon.extras.resume('FocusBorder');
   }
 
   tick() {

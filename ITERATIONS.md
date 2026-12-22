@@ -425,3 +425,37 @@ noting where every window was each second.
 - **Open question:** within 3 seconds three apps' windows went from their exact places back to
   the sizes they had before the unplug, at most 25 points off. Whether macOS or the apps do this
   is not known.
+
+## Iteration 10: Extras (v0.6.0, 2026-12-22)
+
+**Why:** the owner asked for useful Spoons from `cmsj/Spoons2` inside windOh's settings, loaded
+from their source, not copied, optional and configurable.
+
+**What changed**
+- New Extras tab with FocusBorder (a border around the active window), MouseCircle (finds the
+  pointer) and ConfigReloader (reloads Hammerspoon when its files change), all by Chris Jones. Each
+  has a switch, its main options and a link to its source. All are off by default.
+- Turning one on downloads it from its repository, at one commit that was read and tried. None of
+  its code is in windOh.
+- Shortcuts, active only while the extra is on: ⌃⌥⌘ B shows or hides the border, ⌃⌥⌘ M finds the
+  pointer. The clash check covers them.
+- The border hides during keyboard mode, and the emergency stop stops the extras. A Spoon that
+  `init.js` loads itself is left alone.
+- Small fixes: the palette said "Centre" where the rest says "Center"; the README's status line.
+- 22 new tests (333 pass).
+
+![The Extras tab](docs/images/extras-tab.jpg)
+
+**Sonnet's review (pass with fixes), all fixed**
+- Restarting windOh during a download started a second one, which failed and showed an error.
+- The end of a download redrew the page and lost what was being typed. Now only the status changes.
+- An extra whose start failed partway was not cleaned up, so Try Again could show it on with no
+  border.
+- ConfigReloader never waits more than 10 seconds, so the setting now stops there.
+- An extra that wasn't running could still keep its shortcut from another one.
+
+**Checked on screen** with real downloads: all three install and start with ConfigReloader already
+watching and no reload; options and colors reach the Spoons; wrong values are refused; both
+shortcuts, keyboard mode, the emergency stop, a reload on editing a `.js` file, starting with
+extras already on, and a Spoon loaded by `init.js`. The shortcuts were pressed before the review
+fixes; after them, only that they are registered was checked.

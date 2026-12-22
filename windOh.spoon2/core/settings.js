@@ -11,6 +11,7 @@
 'use strict';
 
 const C = require('./config.js');
+const X = require('./extras.js');
 
 const HYPER = ['ctrl', 'alt', 'cmd'];
 const DEFAULT_HOTKEYS = {
@@ -34,7 +35,7 @@ const HOTKEY_LABELS = {
   settings: 'Open settings',
 };
 
-const SECTIONS = ['options', 'actions', 'layouts', 'auto', 'keyboard', 'hover', 'rules'];
+const SECTIONS = ['options', 'actions', 'layouts', 'auto', 'keyboard', 'hover', 'rules', 'extras'];
 
 function kit() {
   const MODS = ['ctrl', 'alt', 'shift', 'cmd'];
@@ -114,8 +115,9 @@ function kit() {
     return out;
   }
 
-  // Who already uses a shortcut: [{kind: "hotkey"|"action", name, label}].
-  function comboUsers(config, spec, defaults, labels) {
+  // Who already uses a shortcut: [{kind: "hotkey"|"action"|"extra", name, label}].
+  // catalog: core/extras.js CATALOG; only extras that are on count.
+  function comboUsers(config, spec, defaults, labels, catalog) {
     const users = [];
     const custom = (config.keyboard && config.keyboard.hotkeys) || {};
     for (const name of Object.keys(defaults)) {
@@ -124,6 +126,10 @@ function kit() {
     }
     for (const { action } of flatten(config.actions)) {
       if (sameCombo(action.hotkey, spec)) users.push({ kind: 'action', name: action.name, label: action.name });
+    }
+    for (const x of catalog || []) {
+      const e = (config.extras && config.extras[x.name]) || {};
+      if (x.hotkey && e.enabled === true && sameCombo(e.hotkey !== undefined ? e.hotkey : x.hotkey.def, spec)) users.push({ kind: 'extra', name: x.name, label: x.hotkey.label });
     }
     return users;
   }
@@ -318,7 +324,7 @@ function applyEdits(diskText, base, edits) {
 }
 
 // What the page gets: the config, the defaults to show, and facts about now.
-// extra: {path, error, screens: [{name, uuid}], setKey, apps: [names], version}.
+// extra: {path, error, screens: [{name, uuid}], setKey, apps: [names], version, extras: {name: status}}.
 function pageData(config, extra) {
   const x = extra || {};
   const H = require('./hover.js');
@@ -327,10 +333,10 @@ function pageData(config, extra) {
     config: JSON.parse(JSON.stringify(config)),
     defaults: {
       options: C.DEFAULT_OPTIONS, hotkeys: DEFAULT_HOTKEYS, hotkeyLabels: HOTKEY_LABELS,
-      keyboard: KB.KEYBOARD_DEFAULTS, arrowOps: KB.ARROW_OPS, hover: H.HOVER_DEFAULTS,
+      keyboard: KB.KEYBOARD_DEFAULTS, arrowOps: KB.ARROW_OPS, hover: H.HOVER_DEFAULTS, extras: X.CATALOG,
     },
     path: x.path || '', error: x.error || null, screens: x.screens || [], setKey: x.setKey || '',
-    apps: x.apps || [], version: x.version || '',
+    apps: x.apps || [], version: x.version || '', extras: x.extras || {},
   };
 }
 

@@ -4,6 +4,7 @@
 'use strict';
 
 const S = require('../core/settings.js');
+const X = require('../core/extras.js');
 const { html } = require('./settings-page.js');
 const { displaySetKey } = require('../core/screens.js');
 const sys = require('./system.js');
@@ -94,7 +95,7 @@ class SettingsWindow {
     this.rev++;
     const d = S.pageData(cfg, {
       path: this.store.path, error: this.store.error, screens: screens.map(s => ({ name: s.name, uuid: s.uuid })),
-      setKey: screens.length ? displaySetKey(screens) : '', apps, version,
+      setKey: screens.length ? displaySetKey(screens) : '', apps, version, extras: this.spoon.extras ? this.spoon.extras.status : {},
     });
     d.rev = this.rev;
     if (this.tab) { d.tab = this.tab; this.tab = null; }
@@ -107,6 +108,12 @@ class SettingsWindow {
     if (this.recording) { this.stale = true; return; }
     this.stale = false;
     try { this.wv.execJS('window.windOhUpdate && window.windOhUpdate(' + JSON.stringify(this.data()) + ')'); } catch (e) {}
+  }
+
+  // Only what the extras are doing changed, not a setting: what is being edited stays as it is.
+  refreshExtras() {
+    if (!this.wv) return;
+    try { this.wv.execJS('window.windOhExtras && window.windOhExtras(' + JSON.stringify(this.spoon.extras.status) + ')'); } catch (e) {}
   }
 
   onMessage(body) {
@@ -162,6 +169,7 @@ class SettingsWindow {
     if (changed.includes('keyboard') || changed.includes('actions')) {
       if (this.recording) this.pendingRebind = true; else this.rebind();
     }
+    if (changed.includes('extras')) { try { sp.extras.sync(); } catch (e) {} }
     if (changed.includes('options')) {
       const o = this.store.config.options;
       try { if (o.menuBar === false) sp.ui.stopMenu(); else sp.ui.startMenu(); } catch (e) {}
@@ -173,6 +181,7 @@ class SettingsWindow {
     this.pendingRebind = false;
     try { this.spoon.bindHotkeysFromConfig(); } catch (e) {}
     try { this.spoon.actions.bindHotkeys(); } catch (e) {}
+    try { this.spoon.extras.bindHotkeys(); } catch (e) {}
   }
 
   // While a shortcut is typed, windOh's hotkeys are off so the keys reach the page, except the
@@ -184,6 +193,7 @@ class SettingsWindow {
     if (on) {
       try { this.spoon.unbindHotkeys(); } catch (e) {}
       try { this.spoon.actions.unbindHotkeys(); } catch (e) {}
+      try { this.spoon.extras.unbindHotkeys(); } catch (e) {}
       try {
         const stop = this.spoon.hotkeySpecs().stop;
         const hk = hs.hotkey.bind(stop[0], stop[1], () => this.spoon.stop());
@@ -212,6 +222,12 @@ class SettingsWindow {
         if (this.store.config.layouts.some(l => l.name === name)) return { ok: false, error: 'a layout called "' + name + '" exists', data: this.data() };
         return done(sp.engine.saveLayout(name));
       }
+      case 'extraSource': {
+        const x = X.find(String(b.name));
+        if (x) hs.urlevent.openURL(X.sourceURL(x));
+        return { ok: !!x };
+      }
+      case 'extraRetry': sp.extras.retry(String(b.name)); return { ok: true, data: this.data() };
       default: return { ok: false, error: 'unknown request "' + b.what + '"' };
     }
   }

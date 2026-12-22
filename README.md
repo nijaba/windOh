@@ -5,15 +5,15 @@ layouts and puts them back when your displays change. Plug in a monitor, wake yo
 undock it, and your windows go where you left them. It also has window actions, a keyboard
 mode, moving or resizing windows by holding keys and pointing, and a settings window.
 
-Status: all 5 milestones done (layouts, actions, keyboard mode, hover move/resize and the
-settings window).
+windOh is new and used daily by its author on one Mac with three displays. Reports from other
+setups are welcome in the [issues](https://github.com/nijaba/windOh/issues).
 
 ## Install
 
 Install the Spoon once, from the Hammerspoon 2 Console:
 
 ```js
-hs.spoons.install('windOh', { source: 'nijaba/windOh', ref: 'v0.5.3' })
+hs.spoons.install('windOh', { source: 'nijaba/windOh', ref: 'v0.6.0' })
 ```
 
 Then load and start it in `~/.config/hammerspoon2/init.js`:
@@ -245,6 +245,43 @@ one Space to another. When you unplug a display, macOS can keep that display's w
 of their own. They are still open, so swipe between Spaces to reach them. When you plug the
 display back in, macOS brings them back.
 
+## Extras
+
+windOh can install and run a few Spoons by other authors. They are all off until you turn one on
+in the settings window's Extras tab.
+
+![The settings window, Extras tab](docs/images/extras-tab.jpg)
+
+| Extra | What it does | Shortcut |
+| --- | --- | --- |
+| [FocusBorder](https://github.com/cmsj/Spoons2) | Draws a border around the active window | ⌃⌥⌘ B shows or hides it |
+| [MouseCircle](https://github.com/cmsj/Spoons2) | Shows where the pointer is | ⌃⌥⌘ M |
+| [ConfigReloader](https://github.com/cmsj/Spoons2) | Reloads Hammerspoon when a `.js` file in its config folder changes, such as `init.js` or a Spoon | |
+
+All three are by Chris Jones, under the MIT license.
+
+- **None of their code is in windOh.** Turning one on downloads it from its author's repository
+  the first time, at one exact commit that was checked for windOh. A Spoon runs with all of
+  Hammerspoon's permissions, so windOh doesn't update them by itself.
+- **Your own Spoons stay yours.** If your `init.js` already loads one of these, windOh leaves it
+  alone. If one is installed but not loaded, windOh uses the installed copy, whatever its
+  version. If your own ConfigReloader is running, turning on an extra makes it reload once.
+- The emergency stop also stops the extras. The shortcuts work only while their extra is on.
+- Turning an extra off leaves its files installed. To remove them, run
+  `hs.spoons.uninstall('FocusBorder')` in the Hammerspoon Console.
+
+In the settings file, a missing option means the default, and `"hotkey": null` means none:
+
+```json
+"extras": {
+  "FocusBorder": { "enabled": true, "color": "#FF8800", "width": 6, "radius": 16 },
+  "MouseCircle": { "enabled": true, "hotkey": [["ctrl", "alt", "cmd"], "m"] },
+  "ConfigReloader": { "enabled": true, "debounce": 1.5 }
+}
+```
+
+`MouseCircle` also has `colors`, `dimAlpha`, `spotlightRadius` and `holdTime`.
+
 ## Links
 
 These links work from Terminal (`open`), Shortcuts or other apps. Encode spaces and special
@@ -265,7 +302,7 @@ hammerspoon2://windoh?action=settings&tab=hover
 
 `save` with `mode=merge` merges into an existing layout. Without it, `save` saves a new layout
 or replaces the existing one. `settings` opens the settings window, on the tab given by `tab`
-(`general`, `actions`, `layouts`, `keyboard`, `hover` or `rules`).
+(`general`, `actions`, `layouts`, `keyboard`, `hover`, `rules` or `extras`).
 
 ## Settings window
 
@@ -282,6 +319,7 @@ editing the file. Changes are saved as you make them, into the same settings fil
 | Keyboard | The hotkeys, and how keyboard mode works |
 | Hover | Hover move and resize: on or off, the keys, the corner and the style |
 | App Rules | Rules that run an action on new windows of an app |
+| Extras | Add-ons by other authors: on or off, their options and shortcuts |
 
 - Renaming an action or layout also renames what points to it: chain steps, app rules,
   keyboard-mode keys, automatic choices and "Apply layout" actions. Something still in use
@@ -293,7 +331,7 @@ editing the file. Changes are saved as you make them, into the same settings fil
   the window only replaces the part of the file it edits. If the file was changed by hand since
   the window last showed it, the change is refused and the window shows the file as it is.
 - If the file has an error, the window says so and changes nothing until the error is fixed.
-- ⌘1 to ⌘6 switch tabs; ⌘W closes the window.
+- ⌘1 to ⌘7 switch tabs; ⌘W closes the window.
 
 ## Settings file
 

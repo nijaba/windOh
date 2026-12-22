@@ -25,7 +25,7 @@ function describeAction(a) {
     case 'grid': return 'Grid ' + a.cols + '×' + a.rows;
     case 'chain': return { together: 'Chain', step: 'Chain, one step each time', stepPerWindow: 'Chain, one step each time per window' }[A.chainMode(a)];
     case 'folder': return 'Chained folder';
-    case 'center': return a.mode === 'macos' ? 'Centre (macOS)' : 'Centre';
+    case 'center': return a.mode === 'macos' ? 'Center (macOS)' : 'Center';
     case 'display': return 'Move to another display';
     case 'layout': return 'Layout ' + a.layout;
     default: return a.type.charAt(0).toUpperCase() + a.type.slice(1);
