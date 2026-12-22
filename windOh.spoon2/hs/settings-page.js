@@ -752,9 +752,15 @@ function pageMain(K, ICONS) {
         if (o.kind === 'choice') return pick(key, o.label, o.hint, o.choices, () => get(o), set(o.key));
         if (o.kind === 'text') return h('div', { class: 'row' }, h('label', { class: 'l', for: nid(key) }, o.label, h('span', { class: 'hint' }, o.hint)),
           textIn(key, () => get(o), v => set(o.key)(v.trim() || undefined), { placeholder: o.key === x.needs ? 'Needed' : 'Optional' }));
-        const colors = o.kind === 'color' ? color(key, get(o), set(o.key))
-          : get(o).map((c, i) => color(key + '-' + i, c, v => set(o.key)(get(o).map((old, j) => j === i ? v : old))));
-        return h('div', { class: 'row' }, h('label', { class: 'l', for: nid(o.kind === 'color' ? key : key + '-0') }, o.label), colors);
+        const colorRow = (k, label, hint, value, change) => h('div', { class: 'row' },
+          h('label', { class: 'l', for: nid(k) }, label, hint ? h('span', { class: 'hint' }, hint) : null), color(k, value, change));
+        if (o.kind === 'color') return colorRow(key, o.label, o.hint, get(o), set(o.key));
+        // One row each, as they are used at different moments.
+        const list = get(o);
+        return list.map((c, i) => {
+          const last = i === list.length - 1;
+          return colorRow(key + '-' + i, last ? o.lastLabel : o.label + ' ' + (i + 1), last ? o.lastHint : i === 0 ? o.hint : '', c, v => set(o.key)(list.map((old, j) => j === i ? v : old)));
+        });
       };
       const spec = x.hotkey && (e.hotkey !== undefined ? e.hotkey : x.hotkey.def);
       return h('div', { class: 'extra' }, group('',
