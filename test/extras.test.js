@@ -541,3 +541,42 @@ test('Extras: a link callback of the user\'s own is never replaced', () => {
   w.ex.sync(); w.ex.stop();
   assert.equal(global.hs.urlevent.httpCallback, mine);
 });
+
+// ---- Statuslets ------------------------------------------------------------------------------
+
+test('splitCommand: words, quotes and escapes, and nothing a shell would do', () => {
+  const f = X.splitCommand;
+  assert.deepEqual(f('/sbin/ping -c 1  1.1.1.1 '), ['/sbin/ping', '-c', '1', '1.1.1.1']);
+  assert.deepEqual(f('/bin/sh -c "a | b \\"c\\" $x" \'d "e\''), ['/bin/sh', '-c', 'a | b "c" $x', 'd "e']);
+  assert.deepEqual(f('/a\\ b/c "" x"y z"\'\''), ['/a b/c', '', 'xy z']);
+  assert.deepEqual(f('/x "a\\nb" $(rm) ; > *'), ['/x', 'a\\nb', '$(rm)', ';', '>', '*']);
+  for (const bad of ['', '  ', 'ping x', '~/x', '/x "a', "/x 'a", '/x \\', '/', '/x\na']) assert.equal(f(bad), null, JSON.stringify(bad));
+});
+
+test('Statuslets: the settings become checks for the Spoon, and wrong ones are refused', () => {
+  const config = e => X.spoonConfig('Statuslets', X.values({ extras: { Statuslets: e } }, X.find('Statuslets')));
+  assert.deepEqual(config({}).statuslets, []);
+  const c = config({ checks: [{ name: 'Net', command: '/sbin/ping -c 1 "a b"', interval: 60 }, { name: 'B', command: '/x' }], ok: '#00FF00', backdrop: false });
+  assert.deepEqual(c.statuslets, [{ name: 'Net', command: '/sbin/ping', args: ['-c', '1', 'a b'], interval: 60 }, { name: 'B', command: '/x', args: [], interval: 300 }]);
+  assert.equal(c.colors.ok, '#00FF00');
+  assert.equal(c.backgroundColor, null);
+  const problem = row => X.extrasProblem({ Statuslets: { checks: [row] } }) || '';
+  assert.match(problem({ name: 'Net' }), /row 1: "command" is missing/);
+  assert.match(problem({ name: 'Net', command: 'ping' }), /full path of a program/);
+  assert.match(problem({ name: 'Net', command: ['/x'] }), /full path of a program/);
+  assert.match(problem({ name: 'Net', command: '/x', interval: 0 }), /"interval" must be a number from 5/);
+  assert.match(problem({ name: 'x'.repeat(41), command: '/x' }), /at most 40/);
+});
+
+test('Extras: Statuslets restarts when a check changes', () => {
+  const w = world({ Statuslets: { enabled: true, checks: [{ name: 'A', command: '/a' }] } }, { installed: ['Statuslets'] });
+  w.ex.start();
+  delete w.loaded.Statuslets.refresh;
+  assert.deepEqual(w.take(), ['Statuslets start']);
+  w.ex.sync();
+  assert.deepEqual(w.take(), []);
+  w.config.extras.Statuslets.checks[0].command = '/b';
+  w.ex.sync();
+  assert.deepEqual(w.take(), ['Statuslets stop', 'Statuslets start']);
+  assert.equal(w.loaded.Statuslets.statuslets[0].command, '/b');
+});

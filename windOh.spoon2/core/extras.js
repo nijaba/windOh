@@ -15,13 +15,14 @@ const CMSJ = { author: 'Chris Jones', source: 'cmsj/Spoons2', ref: '59c179a0ffad
 
 const PROFILE = '^[A-Za-z0-9][A-Za-z0-9 _-]{0,99}$';
 const PROFILE_MUST = 'must be the folder name of a Chrome profile, such as "Default" or "Profile 1"';
+const CHECK_EVERY = 300;   // seconds, as in Statuslets
 const HAMMERSPOON = 'net.tenshu.Hammerspoon-2';
 
 // option kinds: color ("#RRGGBB"), colors (a list of them, used in
 // order; label and hint are for the first, lastLabel and lastHint for the last), number, check, choice (one of
 // choices: [[value, label]]), text (matching pattern, or empty), list (rows with these fields, each an
 // option of its own; the first field, the row's name, and those with "required" must be there), hotkey
-// (only in a list: a shortcut or null), browser (its bundle ID). "when" names a check that must be on for the option to matter. "suggest" on a text
+// (only in a list: a shortcut or null), browser (its bundle ID), command (see splitCommand). "when" names a check that must be on for the option to matter. "suggest" on a text
 // names what the page offers while typing: installed (apps). "needs" on an extra names a text it can't
 // work without.
 // hotkey.does: the Spoon's function to call, or "hide" to stop it until pressed again.
@@ -109,6 +110,24 @@ const CATALOG = [
     ],
     hotkey: null,
   }, CMSJ),
+  Object.assign({
+    name: 'Statuslets', title: 'Status lights',
+    about: 'Small labeled dots in the bottom-right corner of the main display, each showing whether a command works.',
+    options: [
+      { key: 'checks', label: 'Checks', hint: 'Each command runs as soon as this is on, then again and again. It works if its exit code is 0. No shell is involved, so | > $ and * are plain characters.', kind: 'list', def: [], add: 'Add Check', fields: [
+        { key: 'name', label: 'Name', kind: 'text', width: 130, pattern: '^[^\\x00-\\x1f]{1,40}$', must: 'must be a name of at most 40 characters' },
+        { key: 'command', label: 'Command', hint: 'with the full path of the program', kind: 'command', required: true },
+        { key: 'interval', label: 'Every (s)', kind: 'number', def: CHECK_EVERY, min: 5, max: 86400, step: 5, width: 80 },
+      ] },
+      { key: 'ok', label: 'Works', kind: 'color', def: '#28C940' },
+      { key: 'fail', label: 'Doesn\'t work', kind: 'color', def: '#FF3B30' },
+      { key: 'textColor', label: 'Names', kind: 'color', def: '#FFFFFF' },
+      { key: 'textSize', label: 'Text size', hint: 'Smaller if the names don\'t fit beside the Dock.', kind: 'number', def: 12, min: 6, max: 30, step: 1, unit: 'pt' },
+      { key: 'backdrop', label: 'Dark background', hint: 'Makes the names readable on any wallpaper.', kind: 'check', def: true },
+    ],
+    hotkey: null,
+    restart: true,   // reads its settings only when it starts
+  }, CMSJ),
 ];
 
 function isObject(v) { return v != null && typeof v === 'object' && !Array.isArray(v); }
@@ -134,8 +153,35 @@ function spoonConfig(name, v) {
   // windOh binds the shortcuts and calls toggle(): the Spoon's own share one set of modifier keys.
   if (name === 'AppHotkeys') return { apps: {} };
   if (name === 'URLDispatcher') return {};   // set with its configure(), in hs/extras.js
+  if (name === 'Statuslets') {
+    return {
+      statuslets: v.checks.map(c => { const [command, ...args] = splitCommand(c.command); return { name: c.name, command, args, interval: c.interval || CHECK_EVERY }; }),
+      colors: { ok: v.ok, fail: v.fail, pending: '#8E8E93' }, textColor: v.textColor, textSize: v.textSize,
+      backgroundColor: v.backdrop ? { red: 0, green: 0, blue: 0, alpha: 0.55 } : null,
+    };
+  }
   if (name === 'ScreenSharing') return Object.assign({}, v, { host: v.host || null, user: v.user || null });
   return v;
+}
+
+// A command line as [path, argument...], or null if it isn't one. Quotes and \ keep spaces together, as in
+// Terminal, but no shell runs it: | > $ and * are plain characters.
+function splitCommand(line) {
+  const out = [];
+  let word = null;
+  let quote = '';
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i];
+    if (quote !== "'" && c === '\\' && (!quote || '"\\'.includes(line[i + 1]))) {
+      if (++i === line.length) return null;
+      word = (word || '') + line[i];
+    } else if (quote) { if (c === quote) quote = ''; else word += c; }
+    else if (c === '"' || c === "'") { quote = c; word = word || ''; }
+    else if (c === ' ' || c === '\t') { if (word !== null) out.push(word); word = null; }
+    else word = (word || '') + c;
+  }
+  if (word !== null) out.push(word);
+  return !quote && out.length && /^\/./.test(out[0]) && !/[\x00-\x08\x0a-\x1f]/.test(line) ? out : null;
 }
 
 // A site from the settings as a pattern for whole links.
@@ -216,6 +262,7 @@ function listProblem(o, rows) {
 function optionProblem(o, v) {
   if (o.kind === 'list') return listProblem(o, v);
   if (o.kind === 'hotkey') return hotkeyProblem(v);
+  if (o.kind === 'command') return typeof v === 'string' && splitCommand(v) ? null : 'must start with the full path of a program, such as "/sbin/ping -c 1 example.com", with matching quotes';
   if (o.kind === 'browser') {
     if (typeof v !== 'string' || !/^[A-Za-z0-9.-]{1,255}$/.test(v)) return 'must be a bundle ID, such as "com.apple.Safari"';
     return browserId(v) === HAMMERSPOON ? 'can\'t be Hammerspoon: it would send the link to itself' : null;
@@ -254,4 +301,4 @@ function onlyOurInstalls(paths, names) {
   return paths.length > 0 && paths.every(p => names.some(n => p.startsWith('Spoons/' + n + '/') || p.startsWith('Spoons/' + n + '.spoon2/')));
 }
 
-module.exports = { CATALOG, HAMMERSPOON, siteRegex, browserId, openWith, find, isEnabled, values, spoonConfig, missing, matchRows, hotkeyOf, sourceURL, extrasProblem, onlyOurInstalls };
+module.exports = { CATALOG, HAMMERSPOON, splitCommand, siteRegex, browserId, openWith, find, isEnabled, values, spoonConfig, missing, matchRows, hotkeyOf, sourceURL, extrasProblem, onlyOurInstalls };

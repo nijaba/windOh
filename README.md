@@ -261,8 +261,9 @@ in the settings window's Extras tab.
 | [ScreenSharing](https://github.com/cmsj/Spoons2) | Connects to another Mac, or ends the session | ⌃⌥⌘ C |
 | [AppHotkeys](https://github.com/cmsj/Spoons2) | Opens, shows or hides an app | Yours, one per app |
 | [URLDispatcher](https://github.com/cmsj/Spoons2) | Opens each link in the browser you chose for its site | |
+| [Statuslets](https://github.com/cmsj/Spoons2) | Shows small lights that say whether something works, such as your internet connection | |
 
-All seven are by Chris Jones, under the MIT license.
+All eight are by Chris Jones, under the MIT license.
 
 - **None of their code is in windOh.** Turning one on downloads it from its author's repository
   the first time, at one exact commit that was checked for windOh. A Spoon runs with all of
@@ -368,6 +369,28 @@ System Settings, Desktop & Dock: macOS then hands it every link.
 - If your `init.js` already takes links with `hs.urlevent.httpCallback`, windOh leaves that alone and
   URLDispatcher doesn't start.
 - URLDispatcher writes the links it handles to the Hammerspoon Console.
+
+### Statuslets
+
+Each check is a name and a command. The dot is green when the command ends with exit code 0, red when
+it doesn't, and gray until the first result. The dots are in the bottom-right corner of the main
+display, beside the Dock.
+
+```json
+"Statuslets": { "enabled": true, "checks": [
+  { "name": "Internet", "command": "/sbin/ping -c 1 -t 5 1.1.1.1", "interval": 60 },
+  { "name": "Website", "command": "/usr/bin/curl -fsS -m 10 -o /dev/null https://example.com" }
+] }
+```
+
+- `command` starts with the full path of the program. Quotes keep words together. No shell runs it, so
+  `|`, `>`, `$` and `*` do nothing special. If you need them: `/bin/sh -c "df / | grep -q disk"`.
+- `interval` is in seconds, 300 if left out. Give commands a time limit, as above: windOh doesn't stop
+  one that hangs.
+- A dot that is always red can also mean that the program's path is wrong: try the command in Terminal.
+- The commands run with your account's rights, so only add ones you trust. Changing any setting here
+  runs all checks again.
+- Also: `ok`, `fail` and `textColor` (colors), `textSize`, and `backdrop` (true or false).
 
 ## Links
 

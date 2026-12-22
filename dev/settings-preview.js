@@ -12,7 +12,7 @@ const data = S.pageData(parsed.config, {
   apps: ['Finder', 'Safari', 'Terminal', 'TextEdit'],
   installed: ['Calendar', 'Finder', 'Google Chrome', 'Mail', 'Safari', 'Visual Studio Code'],
   browsers: [['com.google.Chrome', 'Google Chrome'], ['com.apple.Safari', 'Safari']],
-  extras: { URLDispatcher: { state: 'on' }, AppHotkeys: { state: 'on', rows: { 1: 'Undo' } }, FocusBorder: { state: 'on' }, MouseCircle: { state: 'on', clash: 'Left Half' }, ConfigReloader: { state: 'error', error: 'no network' } },
+  extras: { Statuslets: { state: 'on' }, URLDispatcher: { state: 'on' }, AppHotkeys: { state: 'on', rows: { 1: 'Undo' } }, FocusBorder: { state: 'on' }, MouseCircle: { state: 'on', clash: 'Left Half' }, ConfigReloader: { state: 'error', error: 'no network' } },
 });
 if (tab) data.tab = tab;
 const mock = `<script>
