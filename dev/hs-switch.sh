@@ -43,7 +43,15 @@ EOT
     cp "$DEV/stable-init.js" "$CFG"; printf '\nhs.ipc.start()\n' >> "$CFG"; restart; echo "stable + ipc" ;;
   stable)
     cp "$DEV/stable-init.js" "$CFG"
-    print -r -- 'hs.reload()' | timeout 5 "$H" --no-prompt >/dev/null 2>&1 || { mine && restart; } || echo "ask the owner to choose Reload Config"
-    sleep 3; grep -c "ipc.start" "$CFG" || true; "${0:h}/screen-lock.sh" free windOh || true; echo "stable on" ;;
+    if mine; then
+      # Reloading replaces the process and drops the connection, so hs2 reports an error even when it works.
+      print -r -- 'hs.reload()' | timeout 5 "$H" --no-prompt >/dev/null 2>&1 || true
+      for i in $(seq 1 10); do sleep 1; pgrep -x "Hammerspoon 2" >/dev/null && break; done
+      pgrep -x "Hammerspoon 2" >/dev/null || open -a "Hammerspoon 2"
+    else
+      echo "ask the owner to choose Reload Config"
+    fi
+    sleep 2; mine && pgrep -x "Hammerspoon 2" > "$PIDFILE"
+    grep -c "ipc.start" "$CFG" || true; "${0:h}/screen-lock.sh" free windOh || true; echo "stable on" ;;
   *) echo "usage: $0 dev|stable|ipc"; exit 1 ;;
 esac
