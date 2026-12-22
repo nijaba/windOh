@@ -15,8 +15,11 @@ const CMSJ = { author: 'Chris Jones', source: 'cmsj/Spoons2', ref: '59c179a0ffad
 
 // option kinds: color ("#RRGGBB"), colors (a list of them, used in
 // order; label and hint are for the first, lastLabel and lastHint for the last), number, check, choice (one of
-// choices: [[value, label]]), text (matching pattern, or empty). "when" names a check that must be
-// on for the option to matter. "needs" on an extra names a text it can't work without.
+// choices: [[value, label]]), text (matching pattern, or empty), list (rows with these fields, each an
+// option of its own; kind hotkey is a shortcut or null, and only the first field, the row's name, is
+// always required). "when" names a check that must be on for the option to matter. "suggest" on a text
+// names what the page offers while typing: installed (apps). "needs" on an extra names a text it can't
+// work without.
 // hotkey.does: the Spoon's function to call, or "hide" to stop it until pressed again.
 const CATALOG = [
   Object.assign({
@@ -77,6 +80,17 @@ const CATALOG = [
     needs: 'host',
     hotkey: { label: 'Connect or disconnect', def: [HYPER, 'c'], does: 'toggle' },
   }, CMSJ),
+  Object.assign({
+    name: 'AppHotkeys', title: 'Shortcuts for your apps',
+    about: 'Each shortcut opens its app or brings it to the front. Pressed again, it hides the app.',
+    options: [
+      { key: 'apps', label: 'Apps', kind: 'list', def: [], add: 'Add App', fields: [
+        { key: 'app', label: 'App', hint: 'name in the Applications folder', kind: 'text', suggest: 'installed', pattern: '^(?!.*\\.app$)[^/\\x00-\\x1f]{1,255}$', must: 'must be the app\'s name as Finder shows it, such as "Visual Studio Code", without ".app"' },
+        { key: 'hotkey', label: 'Shortcut', kind: 'hotkey' },
+      ] },
+    ],
+    hotkey: null,
+  }, CMSJ),
 ];
 
 function isObject(v) { return v != null && typeof v === 'object' && !Array.isArray(v); }
@@ -99,6 +113,8 @@ function spoonConfig(name, v) {
     const parts = ['pasteboard', 'filesearch', 'vpn', 'screencapture', 'calc', 'apps', 'windoh'];
     return { plugins: parts.filter(p => v[p]), pasteboard_historySize: v.historySize, pasteboard_saveHistory: v.saveHistory };
   }
+  // windOh binds the shortcuts and calls toggle(): the Spoon's own share one set of modifier keys.
+  if (name === 'AppHotkeys') return { apps: {} };
   if (name === 'ScreenSharing') return Object.assign({}, v, { host: v.host || null, user: v.user || null });
   return v;
 }
@@ -126,7 +142,28 @@ function sourceURL(x) { return 'https://github.com/' + x.source + '/tree/' + x.r
 
 const isColor = v => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
 
+function hotkeyProblem(hk) {
+  const ok = hk === null || (Array.isArray(hk) && hk.length === 2 && Array.isArray(hk[0]) && typeof hk[1] === 'string' && hk[1] && hk[0].every(m => MODS.includes(m)));
+  return ok ? null : 'must look like [["ctrl","alt","cmd"], "k"] or null';
+}
+
+function listProblem(o, rows) {
+  if (!Array.isArray(rows)) return 'must be a list [ ... ]';
+  for (let i = 0; i < rows.length; i++) {
+    const at = 'row ' + (i + 1) + ': ';
+    if (!isObject(rows[i])) return at + 'must be an object';
+    if (!rows[i][o.fields[0].key]) return at + '"' + o.fields[0].key + '" is missing';
+    for (const f of o.fields) {
+      const bad = rows[i][f.key] !== undefined && optionProblem(f, rows[i][f.key]);
+      if (bad) return at + '"' + f.key + '" ' + bad;
+    }
+  }
+  return null;
+}
+
 function optionProblem(o, v) {
+  if (o.kind === 'list') return listProblem(o, v);
+  if (o.kind === 'hotkey') return hotkeyProblem(v);
   if (o.kind === 'color') return isColor(v) ? null : 'must be a color such as "#FF8800"';
   if (o.kind === 'colors') return Array.isArray(v) && v.length >= 1 && v.length <= 6 && v.every(isColor) ? null : 'must be a list of 1 to 6 colors such as "#FF8800"';
   if (o.kind === 'check') return typeof v === 'boolean' ? null : 'must be true or false';
@@ -149,12 +186,8 @@ function extrasProblem(extras) {
       const bad = e[o.key] !== undefined && optionProblem(o, e[o.key]);
       if (bad) return at + '.' + o.key + '" ' + bad;
     }
-    const hk = e.hotkey;
-    if (x.hotkey && hk !== undefined && hk !== null) {
-      if (!Array.isArray(hk) || hk.length !== 2 || !Array.isArray(hk[0]) || typeof hk[1] !== 'string' || !hk[1] || !hk[0].every(m => MODS.includes(m))) {
-        return at + '.hotkey" must look like [["ctrl","alt","cmd"], "k"] or null';
-      }
-    }
+    const bad = x.hotkey && e.hotkey !== undefined && hotkeyProblem(e.hotkey);
+    if (bad) return at + '.hotkey" ' + bad;
   }
   return null;
 }

@@ -7,10 +7,11 @@ const { html } = require('../windOh.spoon2/hs/settings-page.js');
 const [cfgPath, out, tab, err] = process.argv.slice(2);
 const parsed = C.parseConfig(cfgPath ? fs.readFileSync(cfgPath, 'utf8') : '');
 const data = S.pageData(parsed.config, {
-  path: '~/.config/hammerspoon2/windOh.json', error: err || null, version: '0.6.0',
+  path: '~/.config/hammerspoon2/windOh.json', error: err || null, version: require('../windOh.spoon2/spoon.json').version,
   screens: [{ name: 'Studio Display', uuid: 'A' }, { name: 'Built-in Retina Display', uuid: 'B' }], setKey: 'A,B',
   apps: ['Finder', 'Safari', 'Terminal', 'TextEdit'],
-  extras: { FocusBorder: { state: 'on' }, MouseCircle: { state: 'on', clash: 'Left Half' }, ConfigReloader: { state: 'error', error: 'no network' } },
+  installed: ['Calendar', 'Finder', 'Google Chrome', 'Mail', 'Safari', 'Visual Studio Code'],
+  extras: { AppHotkeys: { state: 'on', rows: { 1: 'Undo' } }, FocusBorder: { state: 'on' }, MouseCircle: { state: 'on', clash: 'Left Half' }, ConfigReloader: { state: 'error', error: 'no network' } },
 });
 if (tab) data.tab = tab;
 const mock = `<script>
