@@ -285,8 +285,8 @@ In the settings file, a missing option means the default, and `"hotkey": null` m
 `MouseCircle` also has `colors`, `dimAlpha`, `spotlightRadius` and `holdTime`. Its `colors` are the
 rings, in the order they close in; the last one stays around the pointer.
 
-With Hammerspoon 2.0.0-rc.1, a window opened after `FocusBorder` started may get its border only once
-it is moved.
+With Hammerspoon 2.0.0-rc.1, a new window may get its `FocusBorder` border only once it is moved: a bug
+in Hammerspoon's window filters.
 
 ### Seal
 
