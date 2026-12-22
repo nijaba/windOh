@@ -564,3 +564,29 @@ local server that notes which browser asks: rules, a look-alike path, the fallba
 stop, a start, the extra off, and the extra gone from the settings. Also that a callback of the user's
 own stays. Not checked: Hammerspoon as the default browser, and that Chrome used the chosen profile
 (only that Chrome opened the page).
+
+## Iteration 15: Statuslets (v0.10.0, 2026-12-22)
+
+**Why:** the last of the extras the owner asked for.
+
+![Status lights: test checks that work, fail and hang](docs/images/statuslets.png)
+
+**What changed**
+- **Statuslets**: a list of checks, each a name, a command and how often it runs. A dot in the corner of
+  the main display is green when the command works and red when it doesn't. Colors, text size and a
+  dark background can be set.
+- Commands are split into words by windOh and run without a shell.
+- 4 new tests (360 pass).
+
+**Sonnet's review (three findings), all fixed**
+- A command that prints a lot would have hung, with one more stuck copy at each interval: given a
+  command, the Spoon doesn't read what it prints. windOh now gives it a check function that runs the
+  command and stops it after 30 seconds, or after its interval if that is shorter.
+- `\$` and `` \` `` inside double quotes now work as in Terminal.
+- The settings and the README now say that `~` isn't expanded.
+
+**Checked on screen** (`dev/m9-test.js`, 9 of 9): the download, adding checks in the page, a refused
+command, arguments passed as typed, repeating, the emergency stop, a start, and turning it off. In the
+image: a command that works, one that fails, one that prints 300 KB, one that doesn't exist, and one
+that hangs, which was stopped. The image is the Spoon's own drawing, not a photo of the screen, so
+its place beside the Dock was not checked.

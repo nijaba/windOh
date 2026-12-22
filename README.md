@@ -376,6 +376,8 @@ Each check is a name and a command. The dot is green when the command ends with 
 it doesn't, and gray until the first result. The dots are in the bottom-right corner of the main
 display, beside the Dock.
 
+![Status lights](docs/images/statuslets.png)
+
 ```json
 "Statuslets": { "enabled": true, "checks": [
   { "name": "Internet", "command": "/sbin/ping -c 1 -t 5 1.1.1.1", "interval": 60 },
