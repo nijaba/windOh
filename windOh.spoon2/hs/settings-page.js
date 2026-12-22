@@ -753,8 +753,10 @@ function pageMain(K, ICONS) {
     const cell = (f, key, row, change, self) => {
       if (f.kind === 'hotkey') return recorder(key, () => row[f.key], v => change(f, v || undefined), { self });
       const known = f.suggest && st.data[f.suggest];
-      const missing = known && known.length && row[f.key] && !known.some(n => n.toLowerCase() === row[f.key].toLowerCase());
-      return [textIn(key, () => row[f.key], v => change(f, v.trim() || undefined), { list: f.suggest ? 'list-' + f.suggest : null, 'aria-label': f.label, disabled: ro }),
+      const missing = known && known.length && row[f.key] && !known.includes(row[f.key]);
+      // Take the suggested spelling: AppHotkeys tells upper and lower case apart.
+      const spelled = v => (known || []).find(n => n.toLowerCase() === v.toLowerCase()) || v;
+      return [textIn(key, () => row[f.key], v => change(f, spelled(v.trim()) || undefined), { list: f.suggest ? 'list-' + f.suggest : null, 'aria-label': f.label, disabled: ro }),
         missing ? h('span', { class: 'hint' }, 'Not found in your Applications folders') : null];
     };
     const put = (row, f, v) => { if (v === undefined) delete row[f.key]; else row[f.key] = v; };
@@ -783,7 +785,8 @@ function pageMain(K, ICONS) {
       const e = all[x.name] || {};
       const on = e.enabled === true;
       const id = 'x-' + x.name;
-      const set = k => (v, text) => { const n = Object.assign({}, e); if (v === undefined) delete n[k]; else n[k] = v; all[x.name] = n; return save(text); };
+      // On the settings as they are now: a reply may have replaced them since this was drawn.
+      const set = k => (v, text) => { const now = st.cfg.extras; const n = Object.assign({}, now[x.name]); if (v === undefined) delete n[k]; else n[k] = v; now[x.name] = n; return save(text); };
       const get = o => e[o.key] !== undefined ? e[o.key] : o.def;
       const color = (key, value, change) => h('input', { type: 'color', id: nid(key), value, onchange: ev => change(ev.target.value.toUpperCase()) });
       const field = o => {

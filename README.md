@@ -324,7 +324,7 @@ yourself.
 
 Add a row for each app and record its shortcut. The shortcut opens the app, brings it to the front,
 or hides it if it is already in front. Use the app's name as Finder shows it in the Applications
-folder; the settings window suggests them as you type.
+folder, with the same capitals; the settings window suggests them as you type.
 
 ```json
 "AppHotkeys": { "enabled": true, "apps": [
