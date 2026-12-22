@@ -214,7 +214,9 @@ class Extras {
         this.spoon.keyboardMode.exit();
         this.spoon.palette.close();
       }
-      try { sp[x.hotkey.does](); } catch (e) { this.fail(x, e); this.tell(); }
+      try { sp[x.hotkey.does](); } catch (e) { this.fail(x, e); this.tell(); return; }
+      // The cup can be out of sight, behind a MacBook's notch.
+      if (x.name === 'Caffeine') this.spoon.ui.alert(hs.power.isSleepPrevented('display') ? 'The display stays awake' : 'The display can sleep');
       return;
     }
     if (this.hidden.delete(x.name)) this.wake(x.name);

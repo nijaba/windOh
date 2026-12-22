@@ -590,3 +590,20 @@ command, arguments passed as typed, repeating, the emergency stop, a start, and 
 image: a command that works, one that fails, one that prints 300 KB, one that doesn't exist, and one
 that hangs, which was stopped. The image is the Spoon's own drawing, not a photo of the screen, so
 its place beside the Dock was not checked.
+
+## Iteration 16: Caffeine (v0.11.0, 2026-12-22)
+
+**Why:** the owner looked for it among the extras; it had been left out.
+
+**What changed**
+- **Caffeine**: a cup in the menu bar that keeps the display awake while it is full. It starts empty.
+- The shortcut (⌃⌥⌘ N) also shows a short message, since the cup can be behind a MacBook's notch.
+- The README's install line names the current version again (it still said v0.7.1).
+- 1 new test (361 pass).
+
+**Review (Sonnet):** no bugs; one README sentence, about closing the lid, corrected.
+
+**Checked on screen** (`dev/m10-test.js`, 10 of 10), asking macOS which sleep blocks Hammerspoon holds:
+the download, the shortcut on and off, the emergency stop, a start, and turning it off while the
+display is kept awake. Not checked: clicking the cup itself, and leaving the Mac alone until the
+display would have slept.
