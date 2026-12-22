@@ -509,6 +509,7 @@ is closed.
 **Review (Sonnet):** four small points, all fixed: the hand-over when the settings window closes, the
 border's Space, a minimized settings window, and the wording of "Stay for".
 
-**Found, not fixed:** with Hammerspoon 2.0.0-rc.1, TextEdit windows opened after FocusBorder started
-got no border until they were moved: `hs.windowfilter` did not report them. Not yet checked with
-other apps, or without windOh.
+**Found, not fixed:** with Hammerspoon 2.0.0-rc.1, windows opened after FocusBorder started often get no
+border until they are moved. It is a Hammerspoon bug: with no windOh and no Spoons, a filter for the
+current Space missed three of four new Finder and TextEdit windows until they moved.
+`dev/hs-switch.sh bare` runs Hammerspoon alone for checks like this.

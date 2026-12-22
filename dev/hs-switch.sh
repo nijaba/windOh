@@ -1,10 +1,11 @@
 #!/bin/zsh
-# dev/hs-switch.sh dev|stable|ipc: switch the owner's Hammerspoon 2 between the stable windOh and
+# dev/hs-switch.sh dev|stable|ipc|bare: switch the owner's Hammerspoon 2 between the stable windOh and
 # this checkout (dev, with the hs2 CLI on and a separate test settings file). Not part of windOh.
 #   dev     saves the stable init.js, appends the dev block, restarts Hammerspoon 2
 #   stable  puts the saved stable init.js back and reloads
 #   ipc     stable init.js plus hs.ipc.start() (for installing a release)
-# dev and ipc take the screen lock shared with other projects (screen-lock.sh); stable frees it.
+#   bare    Hammerspoon alone, with no windOh and no Spoons (for checking Hammerspoon bugs)
+# dev, ipc and bare take the screen lock shared with other projects (screen-lock.sh); stable frees it.
 set -e
 DEV="$HOME/Library/Application Support/windOh-dev"
 CFG="$HOME/.config/hammerspoon2/init.js"
@@ -41,6 +42,10 @@ EOT
   ipc)
     check; "${0:h}/screen-lock.sh" take windOh 5 || exit 1
     cp "$DEV/stable-init.js" "$CFG"; printf '\nhs.ipc.start()\n' >> "$CFG"; restart; echo "stable + ipc" ;;
+  bare)
+    check; "${0:h}/screen-lock.sh" take windOh 10 || exit 1
+    grep -q "windOh DEV" "$CFG" || grep -v '^hs\.ipc\.start()$' "$CFG" > "$DEV/stable-init.js"
+    printf '// windOh DEV: bare\nhs.ipc.start()\n' > "$CFG"; restart; echo "bare on" ;;
   stable)
     cp "$DEV/stable-init.js" "$CFG"
     if mine; then
@@ -53,5 +58,5 @@ EOT
     fi
     sleep 2; mine && pgrep -x "Hammerspoon 2" > "$PIDFILE"
     grep -c "ipc.start" "$CFG" || true; "${0:h}/screen-lock.sh" free windOh || true; echo "stable on" ;;
-  *) echo "usage: $0 dev|stable|ipc"; exit 1 ;;
+  *) echo "usage: $0 dev|stable|ipc|bare"; exit 1 ;;
 esac
