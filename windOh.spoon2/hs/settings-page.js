@@ -748,6 +748,10 @@ function pageMain(K, ICONS) {
       const field = o => {
         const key = id + '-' + o.key;
         if (o.kind === 'number') return num(key, o.label, o.hint, () => get(o), set(o.key), { min: o.min, max: o.max, step: o.step, unit: o.unit });
+        if (o.kind === 'check') return check(key, o.label, o.hint, () => get(o), set(o.key));
+        if (o.kind === 'choice') return pick(key, o.label, o.hint, o.choices, () => get(o), set(o.key));
+        if (o.kind === 'text') return h('div', { class: 'row' }, h('label', { class: 'l', for: nid(key) }, o.label, h('span', { class: 'hint' }, o.hint)),
+          textIn(key, () => get(o), v => set(o.key)(v.trim() || undefined), { placeholder: o.key === x.needs ? 'Needed' : 'Optional' }));
         const colors = o.kind === 'color' ? color(key, get(o), set(o.key))
           : get(o).map((c, i) => color(key + '-' + i, c, v => set(o.key)(get(o).map((old, j) => j === i ? v : old))));
         return h('div', { class: 'row' }, h('label', { class: 'l', for: nid(o.kind === 'color' ? key : key + '-0') }, o.label), colors);
@@ -760,7 +764,7 @@ function pageMain(K, ICONS) {
           x.hotkey ? h('div', { class: 'row' }, h('label', { class: 'l' }, x.hotkey.label, h('span', { id: nid(id + '-clash') }, extraClash(x))),
             recorder(id + '-hotkey', () => spec, v => set('hotkey')(K.sameCombo(v, x.hotkey.def) ? undefined : v), { self: { kind: 'extra', name: x.name } }),
             h('button', { class: 'b icon', title: 'Back to the default', disabled: readOnly() || e.hotkey === undefined, onclick: () => set('hotkey')(undefined) }, '↺')) : null,
-          x.options.map(field),
+          x.options.filter(o => !o.when || get(x.options.find(p => p.key === o.when))).map(field),
         ] : null,
         h('div', { class: 'row' }, h('span', { class: 'l about' }, x.name + ' by ' + x.author),
           h('button', { class: 'b', title: 'Open its source on GitHub', onclick: () => send('run', { what: 'extraSource', name: x.name }) }, 'Source'))));

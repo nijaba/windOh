@@ -4,17 +4,27 @@
 #   dev     saves the stable init.js, appends the dev block, restarts Hammerspoon 2
 #   stable  puts the saved stable init.js back and reloads
 #   ipc     stable init.js plus hs.ipc.start() (for installing a release)
+# dev and ipc take the screen lock shared with other projects (screen-lock.sh); stable frees it.
 set -e
 DEV="$HOME/Library/Application Support/windOh-dev"
 CFG="$HOME/.config/hammerspoon2/init.js"
 H="/Applications/Hammerspoon 2.app/Contents/MacOS/hs2"
+PIDFILE="$DEV/hammerspoon.pid"
+RUNNING=$(pgrep -x "Hammerspoon 2" || true)
+# Only quit the Hammerspoon this script started itself, never one the owner started.
+mine() { [ -z "$RUNNING" ] || [ "$RUNNING" = "$(cat "$PIDFILE" 2>/dev/null)" ]; }
+check() { mine || { echo "Hammerspoon 2 was not started by this script: ask the owner to quit it, then run this again"; exit 1; }; }
 restart() {
-  pkill -x "Hammerspoon 2" || true; sleep 2; open -a "Hammerspoon 2"
-  for i in $(seq 1 20); do sleep 1; print -r -- 1 | timeout 3 "$H" --no-prompt >/dev/null 2>&1 && return 0; done
-  return 0
+  if [ -n "$RUNNING" ]; then
+    kill "$RUNNING"; for i in $(seq 1 20); do kill -0 "$RUNNING" 2>/dev/null || break; sleep 0.3; done
+  fi
+  open -a "Hammerspoon 2"
+  for i in $(seq 1 20); do sleep 1; print -r -- 1 | timeout 3 "$H" --no-prompt >/dev/null 2>&1 && break; done
+  pgrep -x "Hammerspoon 2" > "$PIDFILE" || true
 }
 case "$1" in
   dev)
+    check; "${0:h}/screen-lock.sh" take windOh 10 || exit 1
     # Save the stable config without the ipc line an earlier "ipc" switch may have added.
     grep -q "windOh DEV" "$CFG" || grep -v '^hs\.ipc\.start()$' "$CFG" > "$DEV/stable-init.js"
     head -21 "$DEV/stable-init.js" > "$CFG"
@@ -29,10 +39,11 @@ try {
 EOT
     restart; echo "dev on" ;;
   ipc)
+    check; "${0:h}/screen-lock.sh" take windOh 5 || exit 1
     cp "$DEV/stable-init.js" "$CFG"; printf '\nhs.ipc.start()\n' >> "$CFG"; restart; echo "stable + ipc" ;;
   stable)
     cp "$DEV/stable-init.js" "$CFG"
-    print -r -- 'hs.reload()' | timeout 5 "$H" --no-prompt >/dev/null 2>&1 || restart
-    sleep 3; grep -c "ipc.start" "$CFG" || true; echo "stable on" ;;
+    print -r -- 'hs.reload()' | timeout 5 "$H" --no-prompt >/dev/null 2>&1 || { mine && restart; } || echo "ask the owner to choose Reload Config"
+    sleep 3; grep -c "ipc.start" "$CFG" || true; "${0:h}/screen-lock.sh" free windOh || true; echo "stable on" ;;
   *) echo "usage: $0 dev|stable|ipc"; exit 1 ;;
 esac

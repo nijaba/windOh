@@ -35,6 +35,13 @@ brief (2026-12-20).
 - Simulate plugging displays in and out with mirroring (3 → 2 → 1 screens and different pairs). Any
   test that leaves screens mirrored switches back to extended by itself after 30 s.
 - Emergency hotkey ⌃⌥⌘ Esc stops windOh instantly.
+- Other projects (TaskMenu) test on this Mac too: hold the shared lock while anything is on screen
+  (`dev/screen-lock.sh`; `dev/hs-switch.sh` takes and frees it). If it is held, do other work first.
+- The owner may be typing during a test. Name the test window in every action, and check that it is in
+  front before anything that acts on the active window; if it isn't, stop and try again later.
+- Stop processes only by ID, and only our own: `dev/hs-switch.sh` only quits
+  the Hammerspoon it started itself. Open test documents locked (`chflags uchg`), so stray typing
+  can't change them.
 
 ## Stable build and iterations
 - `main` only gets code that passed the tests and the milestone review; each gets a tag (v0.1, v0.2…).

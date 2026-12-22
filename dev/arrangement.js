@@ -10,7 +10,8 @@
 
   function snapshot() {
     return hs.window.orderedWindows()
-      .filter(w => w.isStandard)
+      // Other projects may be testing in these: never move them back.
+      .filter(w => w.isStandard && !/^(com\.apple\.iphonesimulator|dev\.nijaba\.TaskMenu)/i.test((w.application && w.application.bundleID) || ''))
       .map(w => {
         const app = w.application;
         const f = w.frame;
