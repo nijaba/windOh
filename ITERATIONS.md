@@ -607,3 +607,18 @@ its place beside the Dock was not checked.
 the download, the shortcut on and off, the emergency stop, a start, and turning it off while the
 display is kept awake. Not checked: clicking the cup itself, and leaving the Mac alone until the
 display would have slept.
+
+## Iteration 17: list rows save themselves (v0.11.1, 2026-12-22)
+
+**Why:** the owner filled in an app and a shortcut in AppHotkeys, and nothing happened: the row was
+never saved, because it also needed a click on Add App, and nothing said so.
+
+**What changed**
+- A row with a name and a shortcut is added by itself.
+- Any other row that isn't added yet says "Not saved yet: click Add App" (or Add Rule, Add Check).
+
+**Review (Sonnet):** no bugs.
+
+**Checked:** 361 tests pass; both orders of filling in the row, and a click on Add App at the same moment,
+in a browser preview. In a temporary virtual machine, with real key presses: the row is saved, the
+shortcut opens Calculator, and pressing it again hides it. Not run on the owner's screen.
