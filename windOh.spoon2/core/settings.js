@@ -217,10 +217,14 @@ function kit() {
     fullscreen: {},
     revert: {},
     layout: { layout: '' },
-    chain: { mode: 'all', steps: [] },
+    chain: { mode: 'together', steps: [] },
     folder: { actions: [] },
   };
   const COMMON = ['name', 'type', 'hotkey', 'paletteKey'];
+
+  // Chain mode names from up to v0.5.2, as in core/actions.js (the page can't load that file).
+  const OLD_CHAIN_MODES = new Map([['all', 'together'], ['loop', 'step'], ['loopPerWindow', 'stepPerWindow']]);
+  function chainModeName(mode) { return OLD_CHAIN_MODES.get(mode) || mode; }
 
   // Switch an action to another type: keep the common keys, the fields the new type shares, and
   // keys windOh doesn't know (hand additions); fill the rest with defaults.
@@ -237,7 +241,7 @@ function kit() {
   }
 
   return { MODS, MOD_SYMBOL, keyFromCode, modsFromEvent, normMods, keyText, comboText, sameCombo, comboProblem, comboUsers,
-    flatten, locate, renameAction, actionUsers, renameLayout, deleteLayout, freeName, TYPE_DEFAULTS, retype };
+    flatten, locate, renameAction, actionUsers, renameLayout, deleteLayout, freeName, TYPE_DEFAULTS, retype, chainModeName };
 }
 
 const K = kit();

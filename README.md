@@ -13,7 +13,7 @@ settings window).
 Install the Spoon once, from the Hammerspoon 2 Console:
 
 ```js
-hs.spoons.install('windOh', { source: 'nijaba/windOh', ref: 'v0.5.2' })
+hs.spoons.install('windOh', { source: 'nijaba/windOh', ref: 'v0.5.3' })
 ```
 
 Then load and start it in `~/.config/hammerspoon2/init.js`:
@@ -68,9 +68,10 @@ Revert. Edit, delete or add your own in the settings file.
 - **Menu**: actions are also in the windOh menu bar menu.
 - **Folders** group actions in the menu and palette. A name that starts with `.` is hidden from
   menus and the palette but can still be used by chains, links and hotkeys.
-- **Chains** run several steps. `all` runs every step in one go; `loop` runs one step each
-  time you trigger it; `loopPerWindow` does the same but remembers the step for each window.
-  A folder with `"chain": "loop"` behaves as a chain of its actions.
+- **Chains** run several steps. `together` runs every step in one go; `step` runs one step each
+  time you trigger it; `stepPerWindow` does the same but remembers the step for each window.
+  A folder with `"chain": "step"` behaves as a chain of its actions. The names used up to
+  v0.5.2 (`all`, `loop` and `loopPerWindow`) still work.
 - **Revert** puts a window back to where it was before windOh first moved it.
 - Each action can have `"hotkey": [["ctrl","alt","cmd"], "k"]` and `"paletteKey": "k"`
   (a single key; arrow names such as `left` also work).
@@ -92,7 +93,7 @@ Every action has a unique `name` and a `type`:
 | `fullscreen` | toggle full screen |
 | `revert` | back to the frame from before windOh first moved the window |
 | `layout` | `layout`: apply a saved layout |
-| `chain` | `mode` (`all`, `loop`, `loopPerWindow`), `steps`: actions or `{"ref": "name"}` |
+| `chain` | `mode` (`together`, `step`, `stepPerWindow`), `steps`: actions or `{"ref": "name"}` |
 | `folder` | `actions`, optional `chain` mode |
 
 A folder:
@@ -107,7 +108,7 @@ A folder:
 A chain that reuses actions by name, one step per press:
 
 ```json
-{ "name": "Left, then right", "type": "chain", "mode": "loopPerWindow",
+{ "name": "Left, then right", "type": "chain", "mode": "stepPerWindow",
   "hotkey": [["ctrl", "alt", "cmd"], "h"],
   "steps": [ { "ref": "Left Half" }, { "ref": "Right Half" } ] }
 ```

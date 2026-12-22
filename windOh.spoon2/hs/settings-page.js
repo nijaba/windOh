@@ -452,9 +452,9 @@ function pageMain(K, ICONS) {
       case 'layout': return group('Layout', pick('a-layout', 'Apply', '', st.cfg.layouts.map(l => [l.name, l.name]).concat(a.layout ? [] : [['', 'Choose…']]), () => a.layout || '', field('layout')));
       case 'chain': {
         const sp = steps(a, save);
-        return [group('Chain', pick('a-cmode', 'Each press', '', [['all', 'Runs every step in turn'], ['loop', 'Runs the next step'], ['loopPerWindow', 'Runs the next step for that window']], () => a.mode || 'all', field('mode')), sp[0]), sp.slice(1)];
+        return [group('Chain', pick('a-cmode', 'Each press', '', [['together', 'Runs every step in turn'], ['step', 'Runs the next step'], ['stepPerWindow', 'Runs the next step for that window']], () => K.chainModeName(a.mode || 'together'), field('mode')), sp[0]), sp.slice(1)];
       }
-      case 'folder': return group('Folder', pick('a-fchain', 'Shows as', '', [['', 'A submenu of its actions'], ['all', 'One action: runs every action in turn'], ['loop', 'One action: runs the next one on each press'], ['loopPerWindow', 'One action: the next one per window']], () => a.chain || '', field('chain')));
+      case 'folder': return group('Folder', pick('a-fchain', 'Shows as', '', [['', 'A submenu of its actions'], ['together', 'One action: runs every action in turn'], ['step', 'One action: runs the next one on each press'], ['stepPerWindow', 'One action: the next one per window']], () => K.chainModeName(a.chain || ''), field('chain')));
       default: return group('', h('div', { class: 'row muted' }, 'Nothing to set for this kind.'));
     }
   }

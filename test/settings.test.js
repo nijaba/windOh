@@ -16,11 +16,11 @@ function sample() {
     actions: [
       { name: 'Left', type: 'grid', cols: 2, rows: 1, x: 0, y: 0, w: 1, h: 1, hotkey: [HYPER, 'left'] },
       { name: 'Right', type: 'grid', cols: 2, rows: 1, x: 1, y: 0, w: 1, h: 1 },
-      { name: 'Thirds', type: 'chain', mode: 'all', steps: [{ ref: 'Left' }, { ref: 'Right' }] },
+      { name: 'Thirds', type: 'chain', mode: 'together', steps: [{ ref: 'Left' }, { ref: 'Right' }] },
       { name: 'Work', type: 'layout', layout: 'Desk' },
       { name: 'More', type: 'folder', actions: [
         { name: 'Inner', type: 'fullscreen', hotkey: [HYPER, 'i'] },
-        { name: 'InnerChain', type: 'chain', mode: 'all', steps: [{ ref: 'Left' }] },
+        { name: 'InnerChain', type: 'chain', mode: 'together', steps: [{ ref: 'Left' }] },
         { name: 'InnerLayout', type: 'layout', layout: 'Laptop' },
       ] },
     ],

@@ -169,54 +169,54 @@ test('findAction finds nested; isHidden', () => {
   assert.equal(A.isHidden({ name: 'x' }), false);
 });
 
-test('chainSteps: refs, nested folders, non-all chains flattened', () => {
+test('chainSteps: refs, nested folders, non-together chains flattened', () => {
   const actions = [
     { name: 'g1', ...grid(2, 1, 0, 0, 1, 1) },
     { name: 'g2', ...grid(2, 1, 1, 0, 1, 1) },
     { name: 'g3', ...grid(3, 1, 0, 0, 1, 1) },
     { name: 'Fold', type: 'folder', actions: [{ name: 'g4', ...grid(4, 1, 0, 0, 1, 1) }, { name: 'g5', ...grid(4, 1, 1, 0, 1, 1) }] },
-    { name: 'Loop', type: 'chain', mode: 'loop', steps: [{ ref: 'g1' }, { ref: 'g2' }] },
-    { name: 'All', type: 'chain', mode: 'all', steps: [{ ref: 'g1' }, { ref: 'g2' }] },
+    { name: 'Loop', type: 'chain', mode: 'step', steps: [{ ref: 'g1' }, { ref: 'g2' }] },
+    { name: 'All', type: 'chain', mode: 'together', steps: [{ ref: 'g1' }, { ref: 'g2' }] },
   ];
-  const main = { name: 'Main', type: 'chain', mode: 'loop', steps: [{ ref: 'g3' }, { ref: 'Fold' }, { ref: 'Loop' }, { ref: 'All' }, { ref: 'missing' }] };
+  const main = { name: 'Main', type: 'chain', mode: 'step', steps: [{ ref: 'g3' }, { ref: 'Fold' }, { ref: 'Loop' }, { ref: 'All' }, { ref: 'missing' }] };
   actions.push(main);
   const names = A.chainSteps(main, actions).map(s => s.name);
   assert.deepEqual(names, ['g3', 'g4', 'g5', 'g1', 'g2', 'All']);
-  const folderChain = { name: 'FC', type: 'folder', chain: 'loop', actions: [{ ref: 'g1' }, { ref: 'g2' }] };
+  const folderChain = { name: 'FC', type: 'folder', chain: 'step', actions: [{ ref: 'g1' }, { ref: 'g2' }] };
   assert.deepEqual(A.chainSteps(folderChain, actions).map(s => s.name), ['g1', 'g2']);
 });
 
 test('chainSteps does not loop forever on a self-referencing chain', () => {
-  const self = { name: 'Self', type: 'chain', mode: 'loop', steps: [{ ref: 'Self' }, { ref: 'g1' }] };
+  const self = { name: 'Self', type: 'chain', mode: 'step', steps: [{ ref: 'Self' }, { ref: 'g1' }] };
   const actions = [{ name: 'g1', ...grid(2, 1, 0, 0, 1, 1) }, self];
   const names = A.chainSteps(self, actions).map(s => s.name);
   assert.deepEqual(names, ['g1']);
 });
 
-test('ChainCursor: loop is shared across windows, wraps', () => {
+test('ChainCursor: step is shared across windows, wraps', () => {
   const c = new A.ChainCursor();
-  assert.equal(c.next('C', 1, 'loop', 3), 0);
-  assert.equal(c.next('C', 2, 'loop', 3), 1);
-  assert.equal(c.next('C', 1, 'loop', 3), 2);
-  assert.equal(c.next('C', 3, 'loop', 3), 0);
-  assert.equal(c.next('C', 1, 'loop', 0), -1);
+  assert.equal(c.next('C', 1, 'step', 3), 0);
+  assert.equal(c.next('C', 2, 'step', 3), 1);
+  assert.equal(c.next('C', 1, 'step', 3), 2);
+  assert.equal(c.next('C', 3, 'step', 3), 0);
+  assert.equal(c.next('C', 1, 'step', 0), -1);
 });
 
-test('ChainCursor: loopPerWindow is separate per window; set; forgetWindow', () => {
+test('ChainCursor: stepPerWindow is separate per window; set; forgetWindow', () => {
   const c = new A.ChainCursor();
-  assert.equal(c.next('C', 1, 'loopPerWindow', 3), 0);
-  assert.equal(c.next('C', 1, 'loopPerWindow', 3), 1);
-  assert.equal(c.next('C', 2, 'loopPerWindow', 3), 0);
-  c.set('C', 1, 'loopPerWindow', 2);
-  assert.equal(c.next('C', 1, 'loopPerWindow', 3), 2);
-  assert.equal(c.next('C', 1, 'loopPerWindow', 3), 0);
-  c.set('C', 2, 'loopPerWindow', 2);
+  assert.equal(c.next('C', 1, 'stepPerWindow', 3), 0);
+  assert.equal(c.next('C', 1, 'stepPerWindow', 3), 1);
+  assert.equal(c.next('C', 2, 'stepPerWindow', 3), 0);
+  c.set('C', 1, 'stepPerWindow', 2);
+  assert.equal(c.next('C', 1, 'stepPerWindow', 3), 2);
+  assert.equal(c.next('C', 1, 'stepPerWindow', 3), 0);
+  c.set('C', 2, 'stepPerWindow', 2);
   c.forgetWindow(2);
-  assert.equal(c.next('C', 2, 'loopPerWindow', 3), 0);
-  assert.equal(c.next('C', 1, 'loopPerWindow', 3), 1);
+  assert.equal(c.next('C', 2, 'stepPerWindow', 3), 0);
+  assert.equal(c.next('C', 1, 'stepPerWindow', 3), 1);
   const s = new A.ChainCursor();
-  s.set('S', 9, 'loop', 2);
-  assert.equal(s.next('S', 5, 'loop', 3), 2);
+  s.set('S', 9, 'step', 2);
+  assert.equal(s.next('S', 5, 'step', 3), 2);
 });
 
 test('paletteKeys: explicit wins, others in order skipping taken', () => {
@@ -294,4 +294,49 @@ test('parseConfig: an invalid action is an error', () => {
   assert.equal(r.ok, false);
   assert.equal(typeof r.error, 'string');
   assert.equal(C.parseConfig('{"actions":[{"name":"x","type":"revert"}],"rules":[{"app":"A","action":"zz"}]}').ok, false);
+});
+
+// ---- chain mode names from up to v0.5.2 ----------------------------------------------------
+
+const OLD_MODES = [['all', 'together'], ['loop', 'step'], ['loopPerWindow', 'stepPerWindow']];
+
+test('old chain mode names mean the new ones, on chains and chained folders', () => {
+  for (const [old, now] of OLD_MODES) {
+    assert.equal(A.chainMode({ type: 'chain', mode: old, steps: [] }), now);
+    assert.equal(A.chainMode({ type: 'chain', mode: now, steps: [] }), now);
+    assert.equal(A.chainMode({ type: 'folder', chain: old, actions: [] }), now);
+  }
+  assert.equal(A.chainMode({ type: 'chain', steps: [] }), 'together');
+});
+
+test('the settings page knows the same old names', () => {
+  const K = require('../windOh.spoon2/core/settings.js').kit();
+  for (const [old, now] of OLD_MODES) {
+    assert.equal(K.chainModeName(old), now);
+    assert.equal(K.chainModeName(now), now);
+  }
+  assert.equal(K.chainModeName(''), '');
+});
+
+test('chainSteps: nested chains act the same under old and new names', () => {
+  const steps = [{ name: 'a', type: 'revert' }, { name: 'b', type: 'revert' }];
+  for (const pair of OLD_MODES) for (const mode of pair) {
+    const main = { name: 'Main', type: 'chain', mode: 'step', steps: [{ name: 'In', type: 'chain', mode, steps }] };
+    const folder = { name: 'Main', type: 'chain', mode: 'step', steps: [{ name: 'In', type: 'folder', chain: mode, actions: steps }] };
+    const want = pair[1] === 'together' ? ['In'] : ['a', 'b'];
+    assert.deepEqual(A.chainSteps(main, []).map(s => s.name), want, mode);
+    assert.deepEqual(A.chainSteps(folder, []).map(s => s.name), want, mode);
+  }
+});
+
+test('chainSteps: a nested chain without a mode runs together, as one step', () => {
+  const main = { name: 'Main', type: 'chain', mode: 'step', steps: [{ name: 'In', type: 'chain', steps: [{ name: 'a', type: 'revert' }] }] };
+  assert.deepEqual(A.chainSteps(main, []).map(s => s.name), ['In']);
+});
+
+test('ChainCursor: the old per-window name shares its place with the new one', () => {
+  const c = new A.ChainCursor();
+  assert.equal(c.next('C', 1, 'loopPerWindow', 3), 0);
+  assert.equal(c.next('C', 1, 'stepPerWindow', 3), 1);
+  assert.equal(c.next('C', 2, 'loopPerWindow', 3), 0);
 });

@@ -17,7 +17,8 @@
 //   fullscreen {}                                toggle full screen
 //   revert   {}                                  back to the frame from before windOh first moved it
 //   layout   {layout}                            apply a saved layout
-//   chain    {mode: "all"|"loop"|"loopPerWindow", steps: [action | {ref: name}]}
+//   chain    {mode: "together"|"step"|"stepPerWindow", steps: [action | {ref: name}]}
+//                                                 (older names "all", "loop" and "loopPerWindow" still work)
 //   folder   {actions: [...], chain?: mode}      groups actions; with "chain" it runs as a chain
 // Every action has a "name"; names starting with "." are hidden from menus and the palette.
 // Optional "hotkey": [mods, key] and "paletteKey": a single key.
@@ -184,7 +185,7 @@ function findAction(actions, name) {
 function isHidden(a) { return typeof a.name === 'string' && a.name.startsWith('.'); }
 
 // The steps a chain (or chained folder) runs, with {ref} resolved and nested folders flattened.
-// A nested chain in "all" mode stays one step; other nested chains are flattened.
+// A nested "together" chain stays one step; other nested chains are flattened.
 function chainSteps(chain, actions, seen) {
   const visited = seen || new Set();
   if (visited.has(chain)) return [];          // a chain that contains itself
@@ -195,18 +196,23 @@ function chainSteps(chain, actions, seen) {
     const a = s && s.ref ? findAction(actions, s.ref) : s;
     if (!a) continue;
     if (a.type === 'folder' && !a.chain) out.push(...chainSteps(a, actions, visited));
-    else if ((a.type === 'chain' && a.mode !== 'all') || (a.type === 'folder' && a.chain && a.chain !== 'all')) out.push(...chainSteps(a, actions, visited));
+    else if ((a.type === 'chain' || a.type === 'folder') && chainMode(a) !== 'together') out.push(...chainSteps(a, actions, visited));
     else out.push(a);
   }
   return out;
 }
 
-function chainMode(a) { return a.type === 'folder' ? a.chain : (a.mode || 'all'); }
+// Chain modes had other names up to v0.5.2; settings files may still use them.
+// core/settings.js has the same list for the settings page.
+const OLD_CHAIN_MODES = new Map([['all', 'together'], ['loop', 'step'], ['loopPerWindow', 'stepPerWindow']]);
+function chainModeName(mode) { return OLD_CHAIN_MODES.get(mode) || mode; }
 
-// Remembers where loops are: per chain, or per chain and window.
+function chainMode(a) { return chainModeName(a.type === 'folder' ? a.chain : (a.mode || 'together')); }
+
+// Remembers the next step: per chain, or per chain and window.
 class ChainCursor {
   constructor() { this.pos = new Map(); }
-  key(chainName, windowId, mode) { return mode === 'loopPerWindow' ? chainName + '#' + windowId : chainName; }
+  key(chainName, windowId, mode) { return chainModeName(mode) === 'stepPerWindow' ? chainName + '#' + windowId : chainName; }
   // The step to run now, and advance.
   next(chainName, windowId, mode, count) {
     if (!count) return -1;
@@ -245,7 +251,7 @@ function defaultActions() {
       grid('Bottom Left Quarter', 2, 2, 0, 1, 1, 1),
       grid('Bottom Right Quarter', 2, 2, 1, 1, 1, 1),
     ] },
-    { name: 'Thirds', type: 'chain', mode: 'loopPerWindow', paletteKey: 't', steps: [
+    { name: 'Thirds', type: 'chain', mode: 'stepPerWindow', paletteKey: 't', steps: [
       grid('Left Third', 3, 1, 0, 0, 1, 1), grid('Middle Third', 3, 1, 1, 0, 1, 1), grid('Right Third', 3, 1, 2, 0, 1, 1),
       grid('Left Two Thirds', 3, 1, 0, 0, 2, 1), grid('Right Two Thirds', 3, 1, 1, 0, 2, 1),
     ] },
@@ -259,7 +265,7 @@ function defaultActions() {
   ];
 }
 
-module.exports = { ANCHORS, frameFor, targetScreen, flatten, findAction, isHidden, chainSteps, chainMode, ChainCursor, paletteKeys, defaultActions, macosCenter };
+module.exports = { ANCHORS, frameFor, targetScreen, flatten, findAction, isHidden, chainSteps, chainMode, chainModeName, ChainCursor, paletteKeys, defaultActions, macosCenter };
 
 // ---- checks for the settings file ----------------------------------------------------------
 

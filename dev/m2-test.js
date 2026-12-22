@@ -86,10 +86,16 @@
     check('Thirds loops through steps for one window', near(a1, third(0)) && near(a2, third(1)), JSON.stringify([a1, a2]));
     check('Thirds starts again for another window', near(b1, third(0)), JSON.stringify(b1));
 
-    // A "run all" chain: both steps at once.
-    W().store.edit(c => { c.actions = c.actions.filter(x => x.name !== 'Test All'); c.actions.push({ name: 'Test All', type: 'chain', mode: 'all', steps: [{ ref: 'Left Half' }, { ref: 'Shrink' }] }); });
+    // A "together" chain: both steps at once.
+    W().store.edit(c => { c.actions = c.actions.filter(x => x.name !== 'Test All'); c.actions.push({ name: 'Test All', type: 'chain', mode: 'together', steps: [{ ref: 'Left Half' }, { ref: 'Shrink' }] }); });
     run('Test All', a); await sleep(0.4);
-    check('Run-all chain', near(fr(a), R(s.x, s.y + 40, s.w / 2 - 80, s.h - 80)) || near(fr(a), R(s.x + 40, s.y + 40, s.w / 2 - 80, s.h - 80)), JSON.stringify(fr(a)));
+    check('Together chain', near(fr(a), R(s.x, s.y + 40, s.w / 2 - 80, s.h - 80)) || near(fr(a), R(s.x + 40, s.y + 40, s.w / 2 - 80, s.h - 80)), JSON.stringify(fr(a)));
+
+    // Settings files from up to v0.5.2 use the old mode names.
+    W().store.edit(c => { c.actions = c.actions.filter(x => x.name !== 'Test Old'); c.actions.push({ name: 'Test Old', type: 'chain', mode: 'loopPerWindow', steps: [{ ref: 'Left Half' }, { ref: 'Right Half' }] }); });
+    run('Test Old', a); await sleep(0.4); const o1 = fr(a);
+    run('Test Old', a); await sleep(0.4); const o2 = fr(a);
+    check('Old chain mode name still steps', near(o1, R(s.x, s.y, s.w / 2, s.h)) && near(o2, R(s.x + s.w / 2, s.y, s.w / 2, s.h)), JSON.stringify([o1, o2]));
 
     return results;
   }
