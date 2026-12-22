@@ -85,6 +85,9 @@ table.rules select { max-width: 160px; }
 input[type=color] { width: 44px; height: 24px; padding: 0 2px; margin-left: 4px; }
 .row .hint.err { color: #e5484d; }
 .extra { margin-bottom: 14px; }
+.rows { padding: 6px 0; border-bottom: 1px solid var(--sep, #8883); }
+table.rules .hint { display: block; color: var(--sub, GrayText); font-size: 11px; margin-top: 1px; }
+table.rules .hint.err { color: #e5484d; }
 .row span.l { flex: 1; }
 .about { color: var(--sub, GrayText); font-size: 12px; }
 fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
@@ -104,7 +107,7 @@ const ICONS = {
 /* eslint-disable no-undef */
 function pageMain(K, ICONS) {
   const TABS = [['general', 'General'], ['actions', 'Actions'], ['layouts', 'Layouts'], ['keyboard', 'Keyboard'], ['hover', 'Hover'], ['rules', 'App Rules'], ['extras', 'Extras']];
-  const st = { tab: 'general', data: null, cfg: null, action: null, layout: null, open: {}, status: '', statusErr: false, recording: null, newLayout: '', newRuleApp: '' };
+  const st = { tab: 'general', data: null, cfg: null, action: null, layout: null, open: {}, status: '', statusErr: false, recording: null, newLayout: '', newRuleApp: '', drafts: {} };
   const clone = v => JSON.parse(JSON.stringify(v));
   const $ = s => document.querySelector(s);
 
@@ -145,6 +148,7 @@ function pageMain(K, ICONS) {
     if (r && r.ok) setStatus(okText || 'Saved', false);
     else setStatus('Not saved: ' + ((r && r.error) || 'unknown error'), true);
     render();
+    return !!(r && r.ok);
   }
 
   function load(data, keepStatus) {
@@ -241,7 +245,7 @@ function pageMain(K, ICONS) {
       const bad = K.comboProblem(spec);
       if (bad) { setStatus(K.comboText(spec) + ': ' + bad, true); return; }
       const users = K.comboUsers(st.cfg, spec, st.data.defaults.hotkeys, st.data.defaults.hotkeyLabels, st.data.defaults.extras)
-        .filter(u => !(o.self && u.kind === o.self.kind && u.name === o.self.name));
+        .filter(u => !(o.self && u.kind === o.self.kind && u.name === o.self.name && u.row === o.self.row));
       if (users.length) { setStatus(K.comboText(spec) + ' is already used by ' + users.map(u => '"' + u.label + '"').join(', ') + '. Try another.', true); return; }
       stop();
       set(spec);
@@ -734,6 +738,43 @@ function pageMain(K, ICONS) {
     return h('span', { class: 'hint err' }, 'Not active: ' + K.comboText(e.hotkey !== undefined ? e.hotkey : x.hotkey.def) + ' is used by "' + s.clash + '". Pick another.');
   }
 
+  function extraRowClash(x, row) {
+    const by = ((st.data.extras[x.name] || {}).rows || {})[row];
+    return by ? h('span', { class: 'hint err' }, 'Not active: used by "' + by + '"') : null;
+  }
+
+  // The rows of a list option, and an empty one to add. What is typed there is kept until added;
+  // typing doesn't redraw it, or the click that ends the typing would be lost.
+  function listEditor(x, o, rows, set) {
+    const id = 'x-' + x.name + '-' + o.key;
+    const ro = readOnly();
+    const name = o.fields[0];
+    const save = (next, text) => set(next.length ? next : undefined, text);
+    const cell = (f, key, row, change, self) => {
+      if (f.kind === 'hotkey') return recorder(key, () => row[f.key], v => change(f, v || undefined), { self });
+      const known = f.suggest && st.data[f.suggest];
+      const missing = known && known.length && row[f.key] && !known.some(n => n.toLowerCase() === row[f.key].toLowerCase());
+      return [textIn(key, () => row[f.key], v => change(f, v.trim() || undefined), { list: f.suggest ? 'list-' + f.suggest : null, 'aria-label': f.label, disabled: ro }),
+        missing ? h('span', { class: 'hint' }, 'Not found in your Applications folders') : null];
+    };
+    const put = (row, f, v) => { if (v === undefined) delete row[f.key]; else row[f.key] = v; };
+    const draft = st.drafts[id] || (st.drafts[id] = {});
+    const add = () => {
+      if (!draft[name.key]) { setStatus('Fill in "' + name.label + '" first.', true); return; }
+      save(rows.concat([clone(draft)]), 'Added').then(ok => { if (ok) { delete st.drafts[id]; render(); } });
+    };
+    return h('div', { class: 'rows' }, h('table', { class: 'rules' },
+      h('tr', {}, o.fields.map(f => h('th', {}, f.label, f.hint ? ' (' + f.hint + ')' : '')), h('th', {})),
+      rows.map((r, i) => h('tr', {},
+        o.fields.map(f => h('td', {}, cell(f, id + '-' + i + '-' + f.key, r, (g, v) => { put(r, g, v); save(rows); }, { kind: 'extra', name: x.name, row: i }),
+          f.kind === 'hotkey' ? h('span', { id: nid(id + '-' + i + '-clash') }, extraRowClash(x, i)) : null)),
+        h('td', { style: 'white-space:nowrap;text-align:right' },
+          h('button', { class: 'b icon', title: 'Move up', disabled: ro || i === 0, onclick: () => { rows.splice(i - 1, 0, rows.splice(i, 1)[0]); save(rows, 'Moved'); } }, '↑'), ' ',
+          h('button', { class: 'b icon', title: 'Delete', disabled: ro, onclick: () => { rows.splice(i, 1); save(rows, 'Deleted "' + r[name.key] + '"'); } }, '−')))),
+      h('tr', {}, o.fields.map(f => h('td', {}, cell(f, id + '-new-' + f.key, draft, (g, v) => { put(draft, g, v); setStatus('', false); if (g.kind !== 'text') render(); }, null))),
+        h('td', { style: 'text-align:right' }, h('button', { class: 'b', id: nid(id + '-add'), disabled: ro, onclick: add }, o.add)))));
+  }
+
   // Spoons by other authors; the list and their options come from core/extras.js.
   function extras() {
     const all = st.cfg.extras || (st.cfg.extras = {});
@@ -742,7 +783,7 @@ function pageMain(K, ICONS) {
       const e = all[x.name] || {};
       const on = e.enabled === true;
       const id = 'x-' + x.name;
-      const set = k => v => { const n = Object.assign({}, e); if (v === undefined) delete n[k]; else n[k] = v; all[x.name] = n; save(); };
+      const set = k => (v, text) => { const n = Object.assign({}, e); if (v === undefined) delete n[k]; else n[k] = v; all[x.name] = n; return save(text); };
       const get = o => e[o.key] !== undefined ? e[o.key] : o.def;
       const color = (key, value, change) => h('input', { type: 'color', id: nid(key), value, onchange: ev => change(ev.target.value.toUpperCase()) });
       const field = o => {
@@ -752,6 +793,7 @@ function pageMain(K, ICONS) {
         if (o.kind === 'choice') return pick(key, o.label, o.hint, o.choices, () => get(o), set(o.key));
         if (o.kind === 'text') return h('div', { class: 'row' }, h('label', { class: 'l', for: nid(key) }, o.label, h('span', { class: 'hint' }, o.hint)),
           textIn(key, () => get(o), v => set(o.key)(v.trim() || undefined), { placeholder: o.key === x.needs ? 'Needed' : 'Optional' }));
+        if (o.kind === 'list') return listEditor(x, o, clone(get(o)), set(o.key));
         const colorRow = (k, label, hint, value, change) => h('div', { class: 'row' },
           h('label', { class: 'l', for: nid(k) }, label, hint ? h('span', { class: 'hint' }, hint) : null), color(k, value, change));
         if (o.kind === 'color') return colorRow(key, o.label, o.hint, get(o), set(o.key));
@@ -778,6 +820,7 @@ function pageMain(K, ICONS) {
     return [
       h('p', { class: 'muted', style: 'margin-top:0' }, 'Add-ons by other authors. Turning one on downloads it from GitHub the first time, at a version checked for windOh; a copy you already installed is used as it is. It then runs with the same permissions as Hammerspoon.'),
       st.data.defaults.extras.map(one),
+      h('datalist', { id: 'list-installed' }, st.data.installed.map(a => h('option', { value: a }))),
     ];
   }
 
@@ -820,6 +863,9 @@ function pageMain(K, ICONS) {
       for (const [part, draw] of [['state', extraState], ['clash', extraClash]]) {
         const el = document.getElementById(nid('x-' + x.name + '-' + part));
         if (el) el.replaceChildren(...[draw(x)].filter(Boolean));
+      }
+      for (const o of x.options.filter(p => p.kind === 'list')) {
+        for (let i = 0, el; (el = document.getElementById(nid('x-' + x.name + '-' + o.key + '-' + i + '-clash'))); i++) el.replaceChildren(...[extraRowClash(x, i)].filter(Boolean));
       }
     }
   };

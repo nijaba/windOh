@@ -7,6 +7,10 @@
 #   bare    Hammerspoon alone, with no windOh and no Spoons (for checking Hammerspoon bugs)
 # dev, ipc and bare take the screen lock shared with other projects (screen-lock.sh); stable frees it.
 set -e
+HERE="${0:A:h}"
+REPO="${HERE:h}"
+# Two sessions working on windOh must not share a lock: a worktree adds its own name.
+WHO=windOh; [ -f "$REPO/.git" ] && WHO="windOh-${REPO:t}"
 DEV="$HOME/Library/Application Support/windOh-dev"
 CFG="$HOME/.config/hammerspoon2/init.js"
 H="/Applications/Hammerspoon 2.app/Contents/MacOS/hs2"
@@ -25,7 +29,7 @@ restart() {
 }
 case "$1" in
   dev)
-    check; "${0:h}/screen-lock.sh" take windOh 10 || exit 1
+    check; "$HERE/screen-lock.sh" take "$WHO" 10 || exit 1
     # Save the stable config without the ipc line an earlier "ipc" switch may have added.
     grep -q "windOh DEV" "$CFG" || grep -v '^hs\.ipc\.start()$' "$CFG" > "$DEV/stable-init.js"
     head -21 "$DEV/stable-init.js" > "$CFG"
@@ -34,16 +38,16 @@ case "$1" in
 // ---- windOh DEV (test run by Claude; replaced by the stable version afterwards) ----
 hs.ipc.start()
 try {
-  globalThis.windOhDev = hs.spoons.load('windOh', { path: '~/Documents/dev/windOh/windOh.spoon2' })
+  globalThis.windOhDev = hs.spoons.load('windOh', { path: '$REPO/windOh.spoon2' })
   windOhDev.start({ configPath: '$DEV/test-config.json', statePath: '$DEV/test-state.json' })
 } catch (e) { console.log('windOh dev failed: ' + e.message) }
 EOT
     restart; echo "dev on" ;;
   ipc)
-    check; "${0:h}/screen-lock.sh" take windOh 5 || exit 1
+    check; "$HERE/screen-lock.sh" take "$WHO" 5 || exit 1
     cp "$DEV/stable-init.js" "$CFG"; printf '\nhs.ipc.start()\n' >> "$CFG"; restart; echo "stable + ipc" ;;
   bare)
-    check; "${0:h}/screen-lock.sh" take windOh 10 || exit 1
+    check; "$HERE/screen-lock.sh" take "$WHO" 10 || exit 1
     grep -q "windOh DEV" "$CFG" || grep -v '^hs\.ipc\.start()$' "$CFG" > "$DEV/stable-init.js"
     printf '// windOh DEV: bare\nhs.ipc.start()\n' > "$CFG"; restart; echo "bare on" ;;
   stable)
@@ -57,6 +61,6 @@ EOT
       echo "ask the owner to choose Reload Config"
     fi
     sleep 2; mine && pgrep -x "Hammerspoon 2" > "$PIDFILE"
-    grep -c "ipc.start" "$CFG" || true; "${0:h}/screen-lock.sh" free windOh || true; echo "stable on" ;;
+    grep -c "ipc.start" "$CFG" || true; "$HERE/screen-lock.sh" free "$WHO" || true; echo "stable on" ;;
   *) echo "usage: $0 dev|stable|ipc|bare"; exit 1 ;;
 esac

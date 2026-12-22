@@ -259,8 +259,9 @@ in the settings window's Extras tab.
 | [ConfigReloader](https://github.com/cmsj/Spoons2) | Reloads Hammerspoon when a `.js` file in its config folder changes, such as `init.js` or a Spoon | |
 | [Seal](https://github.com/cmsj/Spoons2) | A launcher for apps, sums and windOh's own actions and layouts | ⌃⌥⌘ A |
 | [ScreenSharing](https://github.com/cmsj/Spoons2) | Connects to another Mac, or ends the session | ⌃⌥⌘ C |
+| [AppHotkeys](https://github.com/cmsj/Spoons2) | Opens, shows or hides an app | Yours, one per app |
 
-All five are by Chris Jones, under the MIT license.
+All six are by Chris Jones, under the MIT license.
 
 - **None of their code is in windOh.** Turning one on downloads it from its author's repository
   the first time, at one exact commit that was checked for windOh. A Spoon runs with all of
@@ -318,6 +319,22 @@ passwords. `mode` is `highPerformance` or `standard`, and `fullscreen` is on by 
 
 If exactly one session is open, the shortcut ends it, even one to another Mac that you opened
 yourself.
+
+### AppHotkeys
+
+Add a row for each app and record its shortcut. The shortcut opens the app, brings it to the front,
+or hides it if it is already in front. Use the app's name as Finder shows it in the Applications
+folder; the settings window suggests them as you type.
+
+```json
+"AppHotkeys": { "enabled": true, "apps": [
+  { "app": "Safari", "hotkey": [["ctrl", "alt", "cmd"], "1"] },
+  { "app": "Visual Studio Code", "hotkey": [["ctrl", "alt", "cmd"], "v"] }
+] }
+```
+
+A shortcut that something else in windOh already uses doesn't work, and the settings window says
+what uses it. If two rows have the same one, the first row gets it.
 
 ## Links
 

@@ -18,7 +18,7 @@ class Extras {
   constructor(spoon) {
     this.spoon = spoon;
     this.stopped = true;
-    this.status = {};           // name -> {state: off|installing|on|yours|error, error, clash}
+    this.status = {};           // name -> {state: off|installing|on|yours|error, error, clash, rows: {row number: clash}}
     this.running = new Set();
     this.hidden = new Set();    // hidden with the shortcut, until pressed again
     this.paused = new Set();    // hidden by windOh for a moment (keyboard mode)
@@ -175,22 +175,32 @@ class Extras {
     else { this.hidden.add(x.name); this.setRunning(x.name, false); }
   }
 
+  // A shortcut in an extra's list.
+  pressRow(x, row) {
+    if (this.status[x.name].state !== 'on') return;
+    try { hs.spoons[x.name].toggle(row.app); } catch (e) { this.fail(x, e); this.tell(); }
+  }
+
   bindHotkeys() {
     this.unbindHotkeys();
     if (this.stopped || (this.spoon.settings && this.spoon.settings.recording)) return;
+    const taken = [];   // two extras with one shortcut: the first in the list has it, if it is running
     for (const x of X.CATALOG) {
       const st = this.status[x.name];
       delete st.clash;
-      const spec = st.state === 'on' ? X.hotkeyOf(this.config, x) : null;
-      if (!spec) continue;
-      const users = K.comboUsers(this.config, spec, S.DEFAULT_HOTKEYS, S.HOTKEY_LABELS, X.CATALOG).filter(u => !(u.kind === 'extra' && u.name === x.name));
-      // Two extras with one shortcut: the first in the list has it, if it is running.
-      const first = users.find(u => u.kind !== 'extra' || (this.status[u.name].state === 'on' && X.CATALOG.findIndex(c => c.name === u.name) < X.CATALOG.indexOf(x)));
-      if (first) { st.clash = first.label; continue; }
-      try {
-        const hk = hs.hotkey.bind(spec[0], spec[1], () => this.press(x));
-        if (hk) this.hotkeys.push(hk); else st.clash = 'another app';
-      } catch (e) { st.clash = 'another app'; console.log('[windOh] could not bind ' + x.name + ': ' + e.message); }
+      delete st.rows;
+      if (st.state !== 'on') continue;
+      for (const h of K.extraHotkeys(this.config, x)) {
+        const clash = by => { if (h.row === undefined) st.clash = by; else (st.rows = st.rows || {})[h.row] = by; };
+        const user = K.comboUsers(this.config, h.spec, S.DEFAULT_HOTKEYS, S.HOTKEY_LABELS)[0] || taken.find(t => K.sameCombo(t.spec, h.spec));
+        if (user) { clash(user.label); continue; }
+        taken.push(h);
+        const row = h.row !== undefined && X.values(this.config, x)[x.options.find(o => o.kind === 'list').key][h.row];
+        try {
+          const hk = hs.hotkey.bind(h.spec[0], h.spec[1], () => (row ? this.pressRow(x, row) : this.press(x)));
+          if (hk) this.hotkeys.push(hk); else clash('another app');
+        } catch (e) { clash('another app'); console.log('[windOh] could not bind ' + h.label + ': ' + e.message); }
+      }
     }
   }
 

@@ -115,7 +115,21 @@ function kit() {
     return out;
   }
 
-  // Who already uses a shortcut: [{kind: "hotkey"|"action"|"extra", name, label}].
+  // The shortcuts of an extra that is on: its own and those in its list, which have a row number.
+  function extraHotkeys(config, x) {
+    const e = (config.extras && config.extras[x.name]) || {};
+    if (e.enabled !== true) return [];
+    const out = [];
+    const own = x.hotkey && (e.hotkey !== undefined ? e.hotkey : x.hotkey.def);
+    if (own) out.push({ name: x.name, label: x.hotkey.label, spec: own });
+    for (const o of x.options || []) {
+      const f = o.kind === 'list' && o.fields.find(k => k.kind === 'hotkey');
+      if (f) (e[o.key] || []).forEach((r, row) => { if (r[f.key]) out.push({ name: x.name, label: r[o.fields[0].key], spec: r[f.key], row }); });
+    }
+    return out;
+  }
+
+  // Who already uses a shortcut: [{kind: "hotkey"|"action"|"extra", name, label, row}].
   // catalog: core/extras.js CATALOG; only extras that are on count.
   function comboUsers(config, spec, defaults, labels, catalog) {
     const users = [];
@@ -128,8 +142,9 @@ function kit() {
       if (sameCombo(action.hotkey, spec)) users.push({ kind: 'action', name: action.name, label: action.name });
     }
     for (const x of catalog || []) {
-      const e = (config.extras && config.extras[x.name]) || {};
-      if (x.hotkey && e.enabled === true && sameCombo(e.hotkey !== undefined ? e.hotkey : x.hotkey.def, spec)) users.push({ kind: 'extra', name: x.name, label: x.hotkey.label });
+      for (const u of extraHotkeys(config, x)) {
+        if (sameCombo(u.spec, spec)) users.push(Object.assign({ kind: 'extra', name: u.name, label: u.label }, u.row === undefined ? null : { row: u.row }));
+      }
     }
     return users;
   }
@@ -246,7 +261,7 @@ function kit() {
     return r;
   }
 
-  return { MODS, MOD_SYMBOL, keyFromCode, modsFromEvent, normMods, keyText, comboText, sameCombo, comboProblem, comboUsers,
+  return { MODS, MOD_SYMBOL, keyFromCode, modsFromEvent, normMods, keyText, comboText, sameCombo, comboProblem, extraHotkeys, comboUsers,
     flatten, locate, renameAction, actionUsers, renameLayout, deleteLayout, freeName, TYPE_DEFAULTS, retype, chainModeName };
 }
 
@@ -324,7 +339,7 @@ function applyEdits(diskText, base, edits) {
 }
 
 // What the page gets: the config, the defaults to show, and facts about now.
-// extra: {path, error, screens: [{name, uuid}], setKey, apps: [names], version, extras: {name: status}}.
+// extra: {path, error, screens: [{name, uuid}], setKey, apps: [names], installed: [names], version, extras: {name: status}}.
 function pageData(config, extra) {
   const x = extra || {};
   const H = require('./hover.js');
@@ -336,7 +351,7 @@ function pageData(config, extra) {
       keyboard: KB.KEYBOARD_DEFAULTS, arrowOps: KB.ARROW_OPS, hover: H.HOVER_DEFAULTS, extras: X.CATALOG,
     },
     path: x.path || '', error: x.error || null, screens: x.screens || [], setKey: x.setKey || '',
-    apps: x.apps || [], version: x.version || '', extras: x.extras || {},
+    apps: x.apps || [], installed: x.installed || [], version: x.version || '', extras: x.extras || {},
   };
 }
 

@@ -356,3 +356,58 @@ test('Extras: ScreenSharing asks for the address before connecting anywhere', ()
   w.bound[0].fn();
   assert.deepEqual(w.take(), ['ScreenSharing toggle'], 'can still end an open session');
 });
+
+// ---- AppHotkeys and lists --------------------------------------------------------------------
+
+const APPS = [{ app: 'Safari', hotkey: [HYPER, 's'] }, { app: 'Visual Studio Code', hotkey: [['alt'], 'v'] }, { app: 'Mail' }];
+
+test('lists: rows are checked and the bad one is named', () => {
+  const problem = apps => X.extrasProblem({ AppHotkeys: { apps } });
+  assert.equal(problem(APPS), null);
+  assert.equal(problem([{ app: 'Mail', hotkey: null, note: 'mine' }]), null);
+  for (const [apps, text] of [
+    ['Safari', 'must be a list'],
+    [['Safari'], 'row 1: must be an object'],
+    [[APPS[0], { hotkey: [HYPER, 'x'] }], 'row 2: "app" is missing'],
+    [[{ app: '' }], 'row 1: "app" is missing'],
+    [[{ app: 5 }], 'row 1: "app" must be the app\'s name'],
+    [[{ app: 'Safari.app' }], 'without ".app"'],
+    [[{ app: '/Applications/Safari' }], 'must be the app\'s name'],
+    [[{ app: 'Safari', hotkey: 's' }], 'row 1: "hotkey" must look like'],
+  ]) assert.ok((problem(apps) || '').includes(text), JSON.stringify(apps) + ': ' + problem(apps));
+});
+
+test('comboUsers: shortcuts in a list count while the extra is on, with their row', () => {
+  const at = (enabled, spec) => users(Object.assign(C.defaultConfig(), { extras: { AppHotkeys: { enabled, apps: APPS } } }), spec);
+  assert.deepEqual(at(true, [['alt'], 'v']), [{ kind: 'extra', name: 'AppHotkeys', label: 'Visual Studio Code', row: 1 }]);
+  assert.deepEqual(at(false, [['alt'], 'v']), []);
+});
+
+test('Extras: AppHotkeys toggles the app of the shortcut, and only while on', () => {
+  const w = world({ AppHotkeys: { enabled: true, apps: APPS } }, { installed: ['AppHotkeys'] });
+  w.ex.start();
+  w.loaded.AppHotkeys.toggle = name => w.log.push('toggle ' + name);
+  assert.deepEqual(w.loaded.AppHotkeys.apps, {}, 'the Spoon binds none itself');
+  assert.deepEqual(w.ex.status.AppHotkeys, { state: 'on', rows: { 0: 'Save layout' } });
+  assert.deepEqual(w.bound.map(b => b.key), ['v']);
+  w.take();
+  w.bound[0].fn();
+  assert.deepEqual(w.take(), ['toggle Visual Studio Code']);
+  w.config.extras.AppHotkeys.apps = [{ app: 'Mail', hotkey: [HYPER, 'x'] }, { app: 'Notes', hotkey: [HYPER, 'x'] }];
+  w.ex.sync();
+  assert.deepEqual(w.ex.status.AppHotkeys.rows, { 1: 'Mail' });
+  assert.equal(w.bound.length, 1);
+  w.windOh.settings.recording = true;
+  w.ex.bindHotkeys();
+  assert.equal(w.bound.length, 0);
+  w.windOh.settings.recording = false;
+  w.ex.bindHotkeys();
+  w.ex.stop();
+  assert.deepEqual(w.bound, []);
+});
+
+test('Extras: a list shortcut gives way to an earlier extra', () => {
+  const w = world({ FocusBorder: { enabled: true }, AppHotkeys: { enabled: true, apps: [{ app: 'Books', hotkey: [HYPER, 'b'] }] } }, { installed: ['AppHotkeys', 'FocusBorder'] });
+  w.ex.start();
+  assert.deepEqual(w.ex.status.AppHotkeys.rows, { 0: 'Show or hide the border' });
+});

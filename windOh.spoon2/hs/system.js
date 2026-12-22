@@ -120,6 +120,20 @@ function launch(bundleID) {
   try { return hs.application.launchOrFocus(bundleID); } catch (e) { return Promise.resolve(false); }
 }
 
+// Names of the apps in the Applications folders, as Finder shows them, also one folder down.
+function installedApps() {
+  const names = new Set(['Finder']);
+  const look = (dir, deeper) => {
+    if (!hs.fs.isDirectory(dir)) return;
+    for (const f of hs.fs.list(dir) || []) {
+      if (/\.app$/.test(f)) names.add(f.slice(0, -4));
+      else if (deeper && !f.startsWith('.')) look(dir + '/' + f, false);
+    }
+  };
+  for (const dir of ['/Applications', '/System/Applications', hs.fs.homeDirectory() + '/Applications']) look(dir, true);
+  return [...names].sort((a, b) => a.localeCompare(b));
+}
+
 // Hide every regular app whose key isn't in `keep` (a Set of match.appKey values).
 // Returns the PIDs it hid, so undo can show them again.
 function hideOthers(keep, appKeyOf) {
@@ -146,4 +160,4 @@ function focusedId() {
   return w ? w.id : null;
 }
 
-module.exports = { originals, focusedId, plainRect, screens, mainUuid, windows, windowAt, setFrame, frameOf, applyMoves, bundleRunning, launch, hideOthers, unhide };
+module.exports = { originals, focusedId, plainRect, screens, mainUuid, windows, windowAt, setFrame, frameOf, applyMoves, bundleRunning, installedApps, launch, hideOthers, unhide };
