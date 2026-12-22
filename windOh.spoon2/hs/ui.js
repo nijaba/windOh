@@ -23,7 +23,7 @@ function shortcut(spec) {
 function describeAction(a) {
   switch (a.type) {
     case 'grid': return 'Grid ' + a.cols + '×' + a.rows;
-    case 'chain': return { all: 'Chain', loop: 'Chain, one step each time', loopPerWindow: 'Chain, one step each time per window' }[a.mode || 'all'];
+    case 'chain': return { together: 'Chain', step: 'Chain, one step each time', stepPerWindow: 'Chain, one step each time per window' }[A.chainMode(a)];
     case 'folder': return 'Chained folder';
     case 'center': return a.mode === 'macos' ? 'Centre (macOS)' : 'Centre';
     case 'display': return 'Move to another display';

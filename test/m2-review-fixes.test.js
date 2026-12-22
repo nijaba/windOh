@@ -5,14 +5,14 @@ const assert = require('node:assert/strict');
 const A = require('../windOh.spoon2/core/actions.js');
 
 test('a chain that refers to itself is refused', () => {
-  const acts = [{ name: 'Loop', type: 'chain', mode: 'all', steps: [{ ref: 'Loop' }] }];
+  const acts = [{ name: 'Loop', type: 'chain', mode: 'together', steps: [{ ref: 'Loop' }] }];
   assert.match(A.actionsProblem(acts), /contains itself/);
 });
 
 test('a chain cycle through another chain is refused', () => {
   const acts = [
-    { name: 'One', type: 'chain', mode: 'all', steps: [{ ref: 'Two' }] },
-    { name: 'Two', type: 'chain', mode: 'loop', steps: [{ ref: 'One' }] },
+    { name: 'One', type: 'chain', mode: 'together', steps: [{ ref: 'Two' }] },
+    { name: 'Two', type: 'chain', mode: 'step', steps: [{ ref: 'One' }] },
   ];
   assert.match(A.actionsProblem(acts), /contains itself/);
 });

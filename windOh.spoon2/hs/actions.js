@@ -41,7 +41,7 @@ class Actions {
     const steps = A.chainSteps(chain, this.list);
     if (!steps.length) return false;
     const mode = A.chainMode(chain);
-    if (mode === 'loop' || mode === 'loopPerWindow') {
+    if (mode === 'step' || mode === 'stepPerWindow') {
       const i = this.cursor.next(chain.name, id, mode, steps.length);
       return this.runSteps([steps[i]], id, chain.name + ': ' + (steps[i].name || 'step ' + (i + 1)), depth);
     }
@@ -49,7 +49,7 @@ class Actions {
   }
 
   // Geometric steps are worked out one after another from the window's frame and applied once,
-  // so a "run all" chain doesn't flicker. Other steps apply what's pending first.
+  // so a "together" chain doesn't flicker. Other steps apply what's pending first.
   runSteps(steps, id, label, depth) {
     const win = hs.window.forID(id);
     if (!win) return false;

@@ -391,3 +391,22 @@ a layout stacked everything full screen, the app in use stayed in front instead 
 **Checked on screen:** a stacking layout put the windows in exactly the saved order, with the first one in front and
 focused, and another layout then put every window back.
 
+
+## Iteration 9: clearer chain mode names (v0.5.3, 2026-12-22)
+
+**Why:** the owner wants to offer windOh to the Hammerspoon community, with names of its own for
+its features.
+
+**What changed**
+- Chain modes in the settings file are now `together`, `step` and `stepPerWindow`. They were
+  `all`, `loop` and `loopPerWindow`; those still work, and windOh doesn't rewrite them in an
+  existing file. The wording in the settings window is the same as before.
+- A chain inside another chain that has no `mode` now counts as one step, like any `together`
+  chain. It used to be split into its steps.
+- windOh v0.5.2 and older don't know the new names: going back to one of them with a new settings
+  file makes stepping chains run all their steps at once.
+- Five new tests (311 pass). Sonnet's review found no problems.
+
+**Checked on screen:** all 21 action and chain checks pass on two TextEdit test windows, among
+them a `together` chain, a settings file whose Thirds chain still says `loopPerWindow`, and a new
+chain written with that old name.

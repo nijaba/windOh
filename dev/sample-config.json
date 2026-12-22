@@ -220,7 +220,7 @@
     {
       "name": "Thirds",
       "type": "chain",
-      "mode": "loopPerWindow",
+      "mode": "stepPerWindow",
       "paletteKey": "t",
       "steps": [
         {
