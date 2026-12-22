@@ -30,11 +30,11 @@
     })(), await page('return document.querySelector("footer").textContent'));
     // Shortcuts through the settings file, as a hand edit would.
     const cfg = json();
-    cfg.extras.AppHotkeys.apps = [{ app: 'Calculator', hotkey: [HYPER, 'f19'] }, { app: 'Safari', hotkey: [HYPER, 'z'] }, { app: 'Mail', hotkey: [HYPER, 'f19'] }];
+    cfg.extras.AppHotkeys.apps = [{ app: 'Calculator', hotkey: [HYPER, 'f19'] }, { app: 'Safari', hotkey: [HYPER, 'p'] }, { app: 'Mail', hotkey: [HYPER, 'f19'] }];
     hs.fs.write(W().store.path, JSON.stringify(cfg, null, 2) + '\n');
-    check('A hand edit is taken over, clashes named', await until(() => st().rows && st().rows[1] === 'Undo' && st().rows[2] === 'Calculator', 5), st());
+    check('A hand edit is taken over, clashes named', await until(() => st().rows && st().rows[1] === 'Show palette' && st().rows[2] === 'Calculator', 5), st());
     await sleep(0.5);
-    check('The page names the clash', /used by "Undo"/.test(await page('return document.getElementById("' + X + '-apps-1-clash").textContent')), 'no text');
+    check('The page names the clash', /used by "Show palette"/.test(await page('return document.getElementById("' + X + '-apps-1-clash").textContent')), 'no text');
     W().settings.close(); await sleep(0.5);
     const x = { name: 'AppHotkeys' }, row = { app: 'Calculator' };
     W().extras.pressRow(x, row);

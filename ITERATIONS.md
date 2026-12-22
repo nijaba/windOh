@@ -513,3 +513,26 @@ border's Space, a minimized settings window, and the wording of "Stay for".
 border until they are moved. It is a Hammerspoon bug: with no windOh and no Spoons, a filter for the
 current Space missed three of four new Finder and TextEdit windows until they moved.
 `dev/hs-switch.sh bare` runs Hammerspoon alone for checks like this.
+
+## Iteration 13: AppHotkeys (v0.8.0, 2026-12-22)
+
+**Why:** the third step of the extras the owner asked for, one Spoon per release.
+
+**What changed**
+- **AppHotkeys**: your own shortcuts for apps. Each opens its app, brings it to the front, or hides it.
+  The settings window suggests the installed apps and says when a name isn't found.
+- Each app can have any shortcut. The Spoon's own hotkeys share one set of modifier keys, so windOh
+  binds the shortcuts and calls the Spoon's `toggle()`. The clash check covers them, and they are off
+  while a shortcut is recorded and after the emergency stop.
+- The Extras tab has a list editor (add, change, move, delete), made to be used by the next extras.
+- `dev/hs-switch.sh` loads windOh from its own checkout, and a worktree holds the screen lock under its
+  own name.
+- 4 new tests (346 pass).
+
+**Sonnet's review:** two small points fixed. An app name typed without its capitals never hid the
+app; it now takes the right spelling. A shortcut recorded just after changing a name could be lost.
+Not changed: the screen lock must be freed from the checkout that took it.
+
+**Checked on screen** with Calculator: 13 of 13 (`dev/m7-test.js`), among them the download, adding an app in the page, a
+hand edit with clashing shortcuts, open, hide and show, and the emergency stop. The shortcuts were
+not pressed on a keyboard: the test calls the same function and checks that they are registered.
