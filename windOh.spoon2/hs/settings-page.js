@@ -744,8 +744,9 @@ function pageMain(K, ICONS) {
     return by ? h('span', { class: 'hint err' }, 'Not active: used by "' + by + '"') : null;
   }
 
-  // The rows of a list option, and an empty one to add. What is typed there is kept until added;
-  // typing doesn't redraw it, or the click that ends the typing would be lost.
+  // The rows of a list option, and an empty one to add. What is typed there is kept until added, and
+  // a note says so; typing doesn't redraw it, or the click that ends the typing would be lost.
+  // With a name and a shortcut nothing is missing, so such a row is added by itself.
   function listEditor(x, o, rows, set) {
     const id = 'x-' + x.name + '-' + o.key;
     const ro = readOnly();
@@ -765,10 +766,23 @@ function pageMain(K, ICONS) {
     };
     const put = (row, f, v) => { if (v === undefined) delete row[f.key]; else row[f.key] = v; };
     const draft = st.drafts[id] || (st.drafts[id] = {});
+    const hot = o.fields.find(f => f.kind === 'hotkey');
+    const waiting = () => (Object.keys(draft).length ? 'Not saved yet: click ' + o.add + '.' : '');
     const add = () => {
+      if (st.drafts[id] !== draft || draft.adding) return;   // already added, by itself
       const none = o.fields.find(f => (f === name || f.required) && !draft[f.key]);
       if (none) { setStatus('Fill in "' + none.label + '" first.', true); return; }
-      save(rows.concat([clone(draft)]), 'Added').then(ok => { if (ok) { delete st.drafts[id]; render(); } });
+      const row = clone(draft);
+      Object.defineProperty(draft, 'adding', { value: true, configurable: true });   // hidden: not a field
+      save(rows.concat([row]), 'Added').then(ok => { delete draft.adding; if (ok) delete st.drafts[id]; render(); });
+    };
+    const typed = (f, v) => {
+      put(draft, f, v);
+      setStatus('', false);
+      if (hot && draft[name.key] && draft[hot.key]) return add();
+      const note = $('#' + nid(id + '-new-note'));
+      if (note) note.textContent = waiting();
+      if (f.kind === 'hotkey') render();
     };
     return h('div', { class: 'rows' }, o.hint ? [h('div', {}, o.label), h('span', { class: 'about small' }, o.hint)] : null, h('table', { class: 'rules' },
       h('tr', {}, o.fields.map(f => h('th', { style: f.width ? 'width:' + f.width + 'px' : null }, f.label, f.hint ? ' (' + f.hint + ')' : '')), h('th', {})),
@@ -778,8 +792,9 @@ function pageMain(K, ICONS) {
         h('td', { style: 'white-space:nowrap;text-align:right' },
           h('button', { class: 'b icon', title: 'Move up', disabled: ro || i === 0, onclick: () => { rows.splice(i - 1, 0, rows.splice(i, 1)[0]); save(rows, 'Moved'); } }, '↑'), ' ',
           h('button', { class: 'b icon', title: 'Delete', disabled: ro, onclick: () => { rows.splice(i, 1); save(rows, 'Deleted "' + r[name.key] + '"'); } }, '−')))),
-      h('tr', {}, o.fields.map(f => h('td', {}, cell(f, id + '-new-' + f.key, draft, (g, v) => { put(draft, g, v); setStatus('', false); if (g.kind === 'hotkey') render(); }, null))),
-        h('td', { style: 'text-align:right' }, h('button', { class: 'b', id: nid(id + '-add'), disabled: ro, onclick: add }, o.add)))));
+      h('tr', {}, o.fields.map(f => h('td', {}, cell(f, id + '-new-' + f.key, draft, typed, null))),
+        h('td', { style: 'text-align:right' }, h('button', { class: 'b', id: nid(id + '-add'), disabled: ro, onclick: add }, o.add)))),
+      h('div', { id: nid(id + '-new-note'), class: 'hint err', role: 'status', style: 'text-align:right' }, waiting()));
   }
 
   // Spoons by other authors; the list and their options come from core/extras.js.
