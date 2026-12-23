@@ -18,6 +18,9 @@ const PROFILE_MUST = 'must be the folder name of a Chrome profile, such as "Defa
 const CHECK_EVERY = 300;   // seconds, as in Statuslets
 const HAMMERSPOON = 'net.tenshu.Hammerspoon-2';
 
+// The settings page lists them by group, in the order of GROUPS.
+const GROUPS = ['On screen', 'Apps and links', 'Mac and Hammerspoon'];
+
 // option kinds: color ("#RRGGBB"), colors (a list of them, used in
 // order; label and hint are for the first, lastLabel and lastHint for the last), number, check, choice (one of
 // choices: [[value, label]]), text (matching pattern, or empty), list (rows with these fields, each an
@@ -28,7 +31,7 @@ const HAMMERSPOON = 'net.tenshu.Hammerspoon-2';
 // hotkey.does: the Spoon's function to call, or "hide" to stop it until pressed again.
 const CATALOG = [
   Object.assign({
-    name: 'FocusBorder', title: 'Border around the active window',
+    name: 'FocusBorder', title: 'Window border', group: 'On screen',
     about: 'A colored line follows the active window. It hides during keyboard mode, which draws its own.',
     options: [
       { key: 'color', label: 'Color', kind: 'color', def: '#00D933' },
@@ -38,7 +41,7 @@ const CATALOG = [
     hotkey: { label: 'Show or hide the border', def: [HYPER, 'b'], does: 'hide' },
   }, CMSJ),
   Object.assign({
-    name: 'MouseCircle', title: 'Pointer finder',
+    name: 'MouseCircle', title: 'Pointer finder', group: 'On screen',
     about: 'Press the shortcut and rings close in on the pointer, on whichever display it is.',
     options: [
       { key: 'colors', label: 'Ring', hint: 'The rings close in one after another, in this order.', lastLabel: 'Last ring', lastHint: 'Stays around the pointer, and colors the glow and the pulse.', kind: 'colors', def: ['#00E5FF', '#FF2D95', '#FFD60A'] },
@@ -49,15 +52,15 @@ const CATALOG = [
     hotkey: { label: 'Find the pointer', def: [HYPER, 'm'], does: 'show' },
   }, CMSJ),
   Object.assign({
-    name: 'ConfigReloader', title: 'Reload Hammerspoon when its files change',
-    about: 'For when you edit init.js or a Spoon. Changes to windOh\'s own settings never need a reload.',
+    name: 'ConfigReloader', title: 'Auto reload', group: 'Mac and Hammerspoon',
+    about: 'Reloads Hammerspoon when you edit init.js or a Spoon. Changes to windOh\'s own settings never need a reload.',
     options: [
       { key: 'debounce', label: 'Wait after the last change', kind: 'number', def: 1.5, min: 0.5, max: 10, step: 0.5, unit: 's' },
     ],
     hotkey: null,
   }, CMSJ),
   Object.assign({
-    name: 'Seal', title: 'Launcher',
+    name: 'Seal', title: 'Launcher', group: 'Apps and links',
     about: 'Type to open apps, calculate, or run your windOh actions and layouts. Some parts have a keyword to type first.',
     options: [
       { key: 'apps', label: 'Apps', kind: 'check', def: true },
@@ -74,7 +77,7 @@ const CATALOG = [
     restart: true,   // reads its settings only when it starts
   }, CMSJ),
   Object.assign({
-    name: 'ScreenSharing', title: 'Screen sharing with another Mac',
+    name: 'ScreenSharing', title: 'Screen sharing', group: 'Mac and Hammerspoon',
     about: 'The shortcut connects to one Mac, or ends the session. The password stays in Screen Sharing and your keychain.',
     options: [
       { key: 'host', label: 'Address of the Mac', hint: 'A name or IP address, such as studio.local.', kind: 'text', def: '', pattern: '^([A-Za-z0-9_]([A-Za-z0-9._-]*[A-Za-z0-9_.])?|\\[[0-9A-Fa-f:.]+\\])(:[0-9]{1,5})?$', must: 'must be a name or IP address, such as "studio.local"; IPv6 goes in [ ]' },
@@ -86,7 +89,7 @@ const CATALOG = [
     hotkey: { label: 'Connect or disconnect', def: [HYPER, 'c'], does: 'toggle' },
   }, CMSJ),
   Object.assign({
-    name: 'AppHotkeys', title: 'Shortcuts for your apps',
+    name: 'AppHotkeys', title: 'App shortcuts', group: 'Apps and links',
     about: 'Each shortcut opens its app or brings it to the front. Pressed again, it hides the app.',
     options: [
       { key: 'apps', label: 'Apps', kind: 'list', def: [], add: 'Add App', fields: [
@@ -97,7 +100,7 @@ const CATALOG = [
     hotkey: null,
   }, CMSJ),
   Object.assign({
-    name: 'URLDispatcher', title: 'Choose the browser for each link',
+    name: 'URLDispatcher', title: 'Browser for links', group: 'Apps and links',
     about: 'Links you click in other apps open in the browser, and Chrome profile, that you set for their site.',
     options: [
       { key: 'fallback', label: 'All other links', hint: 'Also used while this is off or windOh is stopped.', kind: 'browser', def: 'com.apple.Safari' },
@@ -111,7 +114,7 @@ const CATALOG = [
     hotkey: null,
   }, CMSJ),
   Object.assign({
-    name: 'Statuslets', title: 'Status lights',
+    name: 'Statuslets', title: 'Status lights', group: 'On screen',
     about: 'Small labeled dots in the bottom-right corner of the main display, each showing whether a command works.',
     options: [
       { key: 'checks', label: 'Checks', hint: 'Each command runs as soon as this is on, then again and again. It works if its exit code is 0. No shell is involved, so | > $ * and ~ are plain characters.', kind: 'list', def: [], add: 'Add Check', fields: [
@@ -129,7 +132,7 @@ const CATALOG = [
     restart: true,   // reads its settings only when it starts
   }, CMSJ),
   Object.assign({
-    name: 'Caffeine', title: 'Keep the display awake',
+    name: 'Caffeine', title: 'Keep awake', group: 'Mac and Hammerspoon',
     about: 'Adds a cup to the menu bar. Click it to keep the display awake: the cup is then full. Click again to let it sleep. It starts empty.',
     options: [],
     hotkey: { label: 'Keep awake or let sleep', def: [HYPER, 'n'], does: 'toggle' },
@@ -307,4 +310,4 @@ function onlyOurInstalls(paths, names) {
   return paths.length > 0 && paths.every(p => names.some(n => p.startsWith('Spoons/' + n + '/') || p.startsWith('Spoons/' + n + '.spoon2/')));
 }
 
-module.exports = { CATALOG, HAMMERSPOON, splitCommand, siteRegex, browserId, openWith, find, isEnabled, values, spoonConfig, missing, matchRows, hotkeyOf, sourceURL, extrasProblem, onlyOurInstalls };
+module.exports = { CATALOG, GROUPS, HAMMERSPOON, splitCommand, siteRegex, browserId, openWith, find, isEnabled, values, spoonConfig, missing, matchRows, hotkeyOf, sourceURL, extrasProblem, onlyOurInstalls };

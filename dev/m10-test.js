@@ -15,6 +15,7 @@
 
   async function run() {
     W().settings.open('extras'); await sleep(1.5);
+    await page('document.getElementById("c-x-Caffeine-line").click(); return 1');
     check('Its switch is in the settings', await page('const e = document.getElementById("c-x-Caffeine"); if (!e) return "missing"; e.click(); return "ok"') === 'ok');
     check('Downloads and starts', await until(() => st().state === 'on', 20), st());
     check('Its shortcut is not taken', !st().clash, st());

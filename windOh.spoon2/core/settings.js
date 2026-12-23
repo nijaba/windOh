@@ -348,7 +348,7 @@ function pageData(config, extra) {
     config: JSON.parse(JSON.stringify(config)),
     defaults: {
       options: C.DEFAULT_OPTIONS, hotkeys: DEFAULT_HOTKEYS, hotkeyLabels: HOTKEY_LABELS,
-      keyboard: KB.KEYBOARD_DEFAULTS, arrowOps: KB.ARROW_OPS, hover: H.HOVER_DEFAULTS, extras: X.CATALOG,
+      keyboard: KB.KEYBOARD_DEFAULTS, arrowOps: KB.ARROW_OPS, hover: H.HOVER_DEFAULTS, extras: X.CATALOG, extraGroups: X.GROUPS,
     },
     path: x.path || '', error: x.error || null, screens: x.screens || [], setKey: x.setKey || '',
     apps: x.apps || [], installed: x.installed || [], browsers: x.browsers || [], linksHere: !!x.linksHere, version: x.version || '', extras: x.extras || {},

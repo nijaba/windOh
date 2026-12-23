@@ -13,7 +13,7 @@ setups are welcome in the [issues](https://github.com/nijaba/windOh/issues).
 Install the Spoon once, from the Hammerspoon 2 Console:
 
 ```js
-hs.spoons.install('windOh', { source: 'nijaba/windOh', ref: 'v0.11.1' })
+hs.spoons.install('windOh', { source: 'nijaba/windOh', ref: 'v0.12.0' })
 ```
 
 Then load and start it in `~/.config/hammerspoon2/init.js`:
@@ -248,21 +248,22 @@ display back in, macOS brings them back.
 ## Extras
 
 windOh can install and run a few Spoons by other authors. They are all off until you turn one on
-in the settings window's Extras tab.
+in the settings window's Extras tab. Pick one in the list to see its settings; a green dot means it is on,
+a red one that it needs attention.
 
 ![The settings window, Extras tab](docs/images/extras-tab.jpg)
 
-| Extra | What it does | Shortcut |
-| --- | --- | --- |
-| [FocusBorder](https://github.com/cmsj/Spoons2) | Draws a border around the active window | ⌃⌥⌘ B shows or hides it |
-| [MouseCircle](https://github.com/cmsj/Spoons2) | Shows where the pointer is | ⌃⌥⌘ M |
-| [ConfigReloader](https://github.com/cmsj/Spoons2) | Reloads Hammerspoon when a `.js` file in its config folder changes, such as `init.js` or a Spoon | |
-| [Seal](https://github.com/cmsj/Spoons2) | A launcher for apps, sums and windOh's own actions and layouts | ⌃⌥⌘ A |
-| [ScreenSharing](https://github.com/cmsj/Spoons2) | Connects to another Mac, or ends the session | ⌃⌥⌘ C |
-| [AppHotkeys](https://github.com/cmsj/Spoons2) | Opens, shows or hides an app | Yours, one per app |
-| [URLDispatcher](https://github.com/cmsj/Spoons2) | Opens each link in the browser you chose for its site | |
-| [Statuslets](https://github.com/cmsj/Spoons2) | Shows small lights that say whether something works, such as your internet connection | |
-| [Caffeine](https://github.com/cmsj/Spoons2) | A cup in the menu bar that keeps the display awake | ⌃⌥⌘ N |
+| In the list | Spoon | What it does | Shortcut |
+| --- | --- | --- | --- |
+| Window border | [FocusBorder](https://github.com/cmsj/Spoons2) | Draws a border around the active window | ⌃⌥⌘ B shows or hides it |
+| Pointer finder | [MouseCircle](https://github.com/cmsj/Spoons2) | Shows where the pointer is | ⌃⌥⌘ M |
+| Auto reload | [ConfigReloader](https://github.com/cmsj/Spoons2) | Reloads Hammerspoon when a `.js` file in its config folder changes, such as `init.js` or a Spoon | |
+| Launcher | [Seal](https://github.com/cmsj/Spoons2) | A launcher for apps, sums and windOh's own actions and layouts | ⌃⌥⌘ A |
+| Screen sharing | [ScreenSharing](https://github.com/cmsj/Spoons2) | Connects to another Mac, or ends the session | ⌃⌥⌘ C |
+| App shortcuts | [AppHotkeys](https://github.com/cmsj/Spoons2) | Opens, shows or hides an app | Yours, one per app |
+| Browser for links | [URLDispatcher](https://github.com/cmsj/Spoons2) | Opens each link in the browser you chose for its site | |
+| Status lights | [Statuslets](https://github.com/cmsj/Spoons2) | Shows small lights that say whether something works, such as your internet connection | |
+| Keep awake | [Caffeine](https://github.com/cmsj/Spoons2) | A cup in the menu bar that keeps the display awake | ⌃⌥⌘ N |
 
 All nine are by Chris Jones, under the MIT license.
 

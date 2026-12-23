@@ -622,3 +622,25 @@ never saved, because it also needed a click on Add App, and nothing said so.
 **Checked:** 361 tests pass; both orders of filling in the row, and a click on Add App at the same moment,
 in a browser preview. In a temporary virtual machine, with real key presses: the row is saved, the
 shortcut opens Calculator, and pressing it again hides it. Not run on the owner's screen.
+
+## Iteration 18: Extras as a list with details (v0.12.0, 2026-12-23)
+
+**Why:** nine extras made one very long page. The owner picked this from three proposals.
+
+**What changed**
+- The Extras tab has a list on the left, in three groups, and the settings of the one you pick on the
+  right, like Actions and Layouts. ↑ and ↓ move through the list.
+- Each line shows its shortcut and a dot: green for on, gray for off, red if something is missing, such as
+  the address for Screen sharing, a shortcut already in use, or a row not saved yet.
+- Shorter names, such as "Window border". The Spoon's own name is under its settings.
+- Nothing changes in the settings file.
+- 1 new test (362 pass).
+
+![The Extras tab](docs/images/extras-tab.jpg)
+
+**Review (Sonnet):** three findings, all fixed: a half-filled row was out of sight after picking another
+extra; and an extra loaded by your own init.js could show a red dot, and a shortcut windOh doesn't set.
+
+**Checked** in a browser preview and, in a temporary virtual machine, in the real app: the list and its
+dots, ↓ with real key presses, turning extras on from the new page, and Screen sharing's red dot without
+an address. The picture is from there. Not run on the owner's screen.
