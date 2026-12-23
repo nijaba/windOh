@@ -28,7 +28,7 @@
     const a = win('Act A.txt'), b = win('Act B.txt');
     if (!a || !b) return ['FAIL missing test windows'];
     const s = big().frame;
-    const start = R(s.x + 600, s.y + 400, 800, 600);
+    const start = R(s.x + 600, s.y + Math.min(400, s.h - 760), 800, 600);   // room to grow on a 1080 pt display
     await put(b, R(s.x + 1700, s.y + 400, 600, 500));
     await put(a, start); a.focus(); await sleep(0.5);
     const savedHover = W().store.config.hover;

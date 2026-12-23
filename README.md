@@ -291,7 +291,7 @@ In the settings file, a missing option means the default, and `"hotkey": null` m
 rings, in the order they close in; the last one stays around the pointer.
 
 With Hammerspoon 2.0.0-rc.1, a new window may get its `FocusBorder` border only once it is moved: a bug
-in Hammerspoon's window filters.
+in Hammerspoon's window filters, fixed in 2.0.0-rc.2.
 
 ### Seal
 
