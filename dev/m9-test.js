@@ -22,7 +22,7 @@
 
   async function setUp() {
     if (hs.fs.exists(LOG)) hs.fs.deletePath(LOG);
-    W().settings.open('extras'); await sleep(1.5);
+    W().settings.open('extras'); await sleep(1.5); await click(X + '-line');
     await click(X);
     check('Downloads and starts', await until(() => st().state === 'on', 20), st());
     await sleep(0.5);

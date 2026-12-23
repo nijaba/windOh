@@ -80,11 +80,17 @@ table.rules td { padding: 4px 6px; border-top: 1px solid var(--sep, #8883); }
 table.rules input[type=text] { width: 100%; }
 table.rules input[type=number] { width: 56px; }
 table.rules select { max-width: 160px; }
+table.rules button { white-space: nowrap; }
 .steps .step { display: flex; align-items: center; gap: 6px; padding: 3px 0; }
 .steps .step .i { width: 18px; color: var(--sub, GrayText); text-align: right; }
 input[type=color] { width: 44px; height: 24px; padding: 0 2px; margin-left: 4px; }
 .row .hint.err { color: #e5484d; }
-.extra { margin-bottom: 14px; }
+.list .head { padding: 8px 8px 3px; color: var(--sub, GrayText); font-size: 11px; }
+.list .item .dot { width: 7px; height: 7px; border-radius: 50%; flex: none; background: #8886; }
+.list .item .dot.on { background: #30a46c; }
+.list .item .dot.bad { background: #e5484d; }
+.list .item.on .dot { box-shadow: 0 0 0 1px #fffc; }
+.list.stay { width: 196px; align-self: flex-start; position: sticky; top: 0; }
 .rows { padding: 6px 0; border-bottom: 1px solid var(--sep, #8883); }
 table.rules .hint { display: block; color: var(--sub, GrayText); font-size: 11px; margin-top: 1px; }
 table.rules .hint.err { color: #e5484d; }
@@ -107,7 +113,7 @@ const ICONS = {
 /* eslint-disable no-undef */
 function pageMain(K, ICONS) {
   const TABS = [['general', 'General'], ['actions', 'Actions'], ['layouts', 'Layouts'], ['keyboard', 'Keyboard'], ['hover', 'Hover'], ['rules', 'App Rules'], ['extras', 'Extras']];
-  const st = { tab: 'general', data: null, cfg: null, action: null, layout: null, open: {}, status: '', statusErr: false, recording: null, newLayout: '', newRuleApp: '', drafts: {} };
+  const st = { tab: 'general', data: null, cfg: null, action: null, layout: null, extra: null, open: {}, status: '', statusErr: false, recording: null, newLayout: '', newRuleApp: '', drafts: {} };
   const clone = v => JSON.parse(JSON.stringify(v));
   const $ = s => document.querySelector(s);
 
@@ -392,7 +398,7 @@ function pageMain(K, ICONS) {
   }
 
   function listKeys(e, names, choose) {
-    const i = names.indexOf(e.currentTarget.id === 'layout-list' ? st.layout : st.action);
+    const i = names.indexOf({ 'action-list': st.action, 'layout-list': st.layout, 'extra-list': st.extra }[e.currentTarget.id]);
     if (e.key === 'ArrowDown' && i < names.length - 1) { e.preventDefault(); choose(names[i + 1]); }
     if (e.key === 'ArrowUp' && i > 0) { e.preventDefault(); choose(names[i - 1]); }
   }
@@ -782,6 +788,8 @@ function pageMain(K, ICONS) {
       if (hot && draft[name.key] && draft[hot.key]) return add();
       const note = $('#' + nid(id + '-new-note'));
       if (note) note.textContent = waiting();
+      const line = document.getElementById(nid('x-' + x.name + '-line'));
+      if (line) line.replaceChildren(...extraLine(x));
       if (f.kind === 'hotkey') render();
     };
     return h('div', { class: 'rows' }, o.hint ? [h('div', {}, o.label), h('span', { class: 'about small' }, o.hint)] : null, h('table', { class: 'rules' },
@@ -795,6 +803,22 @@ function pageMain(K, ICONS) {
       h('tr', {}, o.fields.map(f => h('td', {}, cell(f, id + '-new-' + f.key, draft, typed, null))),
         h('td', { style: 'text-align:right' }, h('button', { class: 'b', id: nid(id + '-add'), disabled: ro, onclick: add }, o.add)))),
       h('div', { id: nid(id + '-new-note'), class: 'hint err', role: 'status', style: 'text-align:right' }, waiting()));
+  }
+
+  // Its line in the list: a dot for on, off or a problem, and its shortcut.
+  function extraLine(x) {
+    const s = st.data.extras[x.name] || {};
+    const e = (st.cfg.extras && st.cfg.extras[x.name]) || {};
+    const on = e.enabled === true;
+    // Also one that is on but still waits for a step from you, which its settings then name.
+    const yours = s.state === 'yours';   // loaded by init.js: nothing here is used
+    const waits = (x.needs && !e[x.needs] && !yours) || (x.name === 'URLDispatcher' && s.state === 'on' && !st.data.linksHere);
+    const bad = on && (s.state === 'error' || !!s.clash || Object.keys(s.rows || {}).length > 0 || waits);
+    const half = on && x.options.some(o => Object.keys(st.drafts['x-' + x.name + '-' + o.key] || {}).length > 0);
+    const spec = on && !yours && x.hotkey && (e.hotkey !== undefined ? e.hotkey : x.hotkey.def);
+    const text = bad ? 'Needs attention' : half ? 'Has a row that is not saved yet' : on ? 'On' : 'Off';
+    return [h('span', { class: 'dot' + (bad || half ? ' bad' : on ? ' on' : ''), role: 'img', 'aria-label': text, title: text }),
+      h('span', { class: 'n' }, x.title), h('span', { class: 'k' }, spec ? K.comboText(spec) : '')];
   }
 
   // Spoons by other authors; the list and their options come from core/extras.js.
@@ -829,9 +853,10 @@ function pageMain(K, ICONS) {
         });
       };
       const spec = x.hotkey && (e.hotkey !== undefined ? e.hotkey : x.hotkey.def);
-      return h('div', { class: 'extra' }, group('',
+      return h('div', {}, group('',
         check(id, x.title, x.about, () => on, v => { all[x.name] = Object.assign({}, e, { enabled: v }); save(v ? 'Turned on' : 'Turned off'); }),
         h('div', { id: nid(id + '-state') }, extraState(x)),
+        on ? null : h('div', { class: 'row about' }, 'Turning it on downloads it from GitHub the first time, at a version checked for windOh; a copy you already installed is used as it is. It then runs with the same permissions as Hammerspoon.'),
         on ? [
           x.hotkey ? h('div', { class: 'row' }, h('label', { class: 'l' }, x.hotkey.label, h('span', { id: nid(id + '-clash') }, extraClash(x))),
             recorder(id + '-hotkey', () => spec, v => set('hotkey')(K.sameCombo(v, x.hotkey.def) ? undefined : v), { self: { kind: 'extra', name: x.name } }),
@@ -841,9 +866,18 @@ function pageMain(K, ICONS) {
         h('div', { class: 'row' }, h('span', { class: 'l about' }, x.name + ' by ' + x.author),
           h('button', { class: 'b', title: 'Open its source on GitHub', onclick: () => send('run', { what: 'extraSource', name: x.name }) }, 'Source'))));
     };
+    const X = st.data.defaults.extras;
+    const groups = st.data.defaults.extraGroups.map(g => [g, X.filter(x => x.group === g)]);
+    const order = groups.reduce((a, g) => a.concat(g[1]), []);
+    const sel = order.find(x => x.name === st.extra) || order[0];
+    st.extra = sel.name;
+    const choose = name => { if (st.extra === name) return; st.extra = name; setStatus('', false); render(); $('main').scrollTop = 0; };
     return [
-      h('p', { class: 'muted', style: 'margin-top:0' }, 'Add-ons by other authors. Turning one on downloads it from GitHub the first time, at a version checked for windOh; a copy you already installed is used as it is. It then runs with the same permissions as Hammerspoon.'),
-      st.data.defaults.extras.map(one),
+      h('div', { class: 'split' },
+        h('div', { class: 'list stay' }, h('div', { class: 'items', tabindex: 0, id: 'extra-list', onkeydown: e => listKeys(e, order.map(x => x.name), choose) },
+          groups.map(([g, list]) => [h('div', { class: 'head' }, g), list.map(x =>
+            h('div', { class: 'item' + (x === sel ? ' on' : ''), id: nid('x-' + x.name + '-line'), onclick: () => choose(x.name) }, extraLine(x)))]))),
+        h('div', { class: 'detail' }, one(sel))),
       h('datalist', { id: 'list-installed' }, st.data.installed.map(a => h('option', { value: a }))),
     ];
   }
@@ -884,9 +918,9 @@ function pageMain(K, ICONS) {
     st.data.extras = status;
     if (st.tab !== 'extras') return;
     for (const x of st.data.defaults.extras) {
-      for (const [part, draw] of [['state', extraState], ['clash', extraClash]]) {
+      for (const [part, draw] of [['state', extraState], ['clash', extraClash], ['line', extraLine]]) {
         const el = document.getElementById(nid('x-' + x.name + '-' + part));
-        if (el) el.replaceChildren(...[draw(x)].filter(Boolean));
+        if (el) el.replaceChildren(...[].concat(draw(x)).filter(Boolean));
       }
       for (const o of x.options.filter(p => p.kind === 'list')) {
         for (let i = 0, el; (el = document.getElementById(nid('x-' + x.name + '-' + o.key + '-' + i + '-clash'))); i++) el.replaceChildren(...[extraRowClash(x, i)].filter(Boolean));

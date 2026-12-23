@@ -17,7 +17,7 @@
 
   async function main() {
     if (calc()) return ['FAIL Calculator is already running'];
-    W().settings.open('extras'); await sleep(1.5);
+    W().settings.open('extras'); await sleep(1.5); await click(X + '-line');
     check('Lists the installed apps', W().settings.installed.includes('Calculator') && W().settings.installed.includes('Safari'), W().settings.installed.length);
     if (st().state === 'off') await click(X);
     check('Downloads and starts', await until(() => st().state === 'on', 20), st());

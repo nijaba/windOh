@@ -20,13 +20,14 @@
     W().settings.open('extras'); await sleep(1.5);
     // ConfigReloader first: the installs after it must not reload Hammerspoon.
     for (const n of ['ConfigReloader', 'FocusBorder', 'MouseCircle']) {
-      await click('c-x-' + n);
+      await click('c-x-' + n + '-line'); await click('c-x-' + n);
       check(n + ' downloads and starts', await until(() => st(n).state === 'on', 20), JSON.stringify(st(n)));
       await sleep(0.5);
     }
     check('Saved in the settings file', json().extras.FocusBorder.enabled === true, JSON.stringify(json().extras));
     await sleep(4);
     check('No reload after the installs', running('ConfigReloader') && hs.spoons.ConfigReloader.isRunning(), 'not running');
+    await click('c-x-FocusBorder-line');
     let r = await setValue('c-x-FocusBorder-width', 8); await sleep(0.4);
     check('An option reaches the Spoon', hs.spoons.FocusBorder.width === 8 && json().extras.FocusBorder.width === 8, r + ' ' + hs.spoons.FocusBorder.width + ' ' + await footer());
     r = await setValue('c-x-FocusBorder-width', 99); await sleep(0.4);

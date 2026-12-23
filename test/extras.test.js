@@ -348,7 +348,7 @@ test('Extras: ScreenSharing asks for the address before connecting anywhere', ()
   w.ex.start();
   w.take();
   w.bound[0].fn();
-  assert.deepEqual(w.take(), ['alert Screen sharing with another Mac: fill in "Address of the Mac" in windOh Settings, Extras']);
+  assert.deepEqual(w.take(), ['alert Screen sharing: fill in "Address of the Mac" in windOh Settings, Extras']);
   w.config.extras.ScreenSharing.host = 'studio.local';
   w.ex.sync(); w.take();
   w.bound[0].fn();
@@ -609,4 +609,15 @@ test('Extras: the Caffeine shortcut says whether the display stays awake', () =>
   assert.deepEqual(w.take(), ['alert The display stays awake', 'alert The display can sleep']);
   w.ex.stop();
   assert.deepEqual(w.take(), ['Caffeine stop']);
+});
+
+// ---- the settings list -----------------------------------------------------------------------
+
+test('Extras: each has a short name and a group for the settings list', () => {
+  assert.equal(new Set(X.CATALOG.map(x => x.title)).size, X.CATALOG.length);
+  for (const x of X.CATALOG) {
+    assert.ok(x.title.length <= 18, x.title);
+    assert.ok(X.GROUPS.includes(x.group), x.name);
+  }
+  for (const g of X.GROUPS) assert.ok(X.CATALOG.some(x => x.group === g), g);
 });
