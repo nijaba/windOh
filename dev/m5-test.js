@@ -30,7 +30,7 @@
     S().open();
     await sleep(1.5);
     check('window opens and has focus', S().isOpen() && front() === 'windOh Settings', 'front=' + front());
-    check('page shows six tabs', await page('return document.querySelectorAll("nav button").length') === 6, 'tabs');
+    check('page shows seven tabs', await page('return document.querySelectorAll("nav button").length') === 7, 'tabs');
     // 2. an edit in the page goes to the file
     await click('#c-o-autoApply'); await sleep(0.6);
     check('checkbox saves to the file', json().options.autoApply === false, JSON.stringify(json().options));

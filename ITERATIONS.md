@@ -644,3 +644,20 @@ extra; and an extra loaded by your own init.js could show a red dot, and a short
 **Checked** in a browser preview and, in a temporary virtual machine, in the real app: the list and its
 dots, ↓ with real key presses, turning extras on from the new page, and Screen sharing's red dot without
 an address. The picture is from there. Not run on the owner's screen.
+
+## Check: Hammerspoon 2.0.0-rc.2 (2026-12-23)
+
+windOh v0.12.0 on 2.0.0-rc.1 and 2.0.0-rc.2, in a temporary virtual machine with three displays. windOh itself
+is unchanged.
+
+- Same results on both: actions, hover (31 of 31), Settings (33 of 33), the extras' tests, app rules, and 15
+  restarts without a crash.
+- Better on rc.2: new windows are seen on the current Space at once (8 of 8 in every run; 0 or 1 of 8 on
+  rc.1). That is the bug that left new windows without a border.
+- Keyboard mode: 29 of 31 on both. "Opening the palette ends keyboard mode" and "holding N runs Next Display
+  once" fail in the full run. The first works when tried alone; the cause is not found.
+- Twice, new windows or an app rule seemed to be missed on rc.2. It was the test: TextEdit reopened the windows
+  of the version tested before, so they were not new. With the order swapped, rc.1 showed the same.
+- Two on-screen tests corrected: Settings has seven tabs, and the hover test fits a 1080 pt display.
+
+Not checked: the border as drawn on screen, and the menu bar icon after the displays wake, which needs real displays.
