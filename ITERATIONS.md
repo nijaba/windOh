@@ -661,3 +661,18 @@ is unchanged.
 - Two on-screen tests corrected: Settings has seven tabs, and the hover test fits a 1080 pt display.
 
 Not checked: the border as drawn on screen, and the menu bar icon after the displays wake, which needs real displays.
+
+## Check: Hammerspoon 2.0.0-rc.3 (2026-12-24)
+
+windOh v0.12.0 on 2.0.0-rc.2 and 2.0.0-rc.3, in a temporary virtual machine with three displays. windOh itself is
+unchanged.
+
+- Same results on both: actions, hover (31 of 31), Settings (33 of 33), the extras' tests, 8 new windows
+  noticed, an app rule on 8 windows, and 12 launches without a crash.
+- rc.3 changed how `hs.ui` windows size their contents. The Settings window opens at the right size, and its page fills
+  it from 300×200 to 1000×800.
+- Keyboard mode: the same two checks fail as before (29 of 31 on both). At that point of the full run, macOS
+  reports no active window. The same steps work on their own. Cause not found; it isn't where the test clicks.
+- New: `dev/vm-suite.sh` runs all this on any versions of Hammerspoon 2.
+
+Not checked: anything on the owner's own screen.
