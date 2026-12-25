@@ -676,3 +676,21 @@ unchanged.
 - New: `dev/vm-suite.sh` runs all this on any versions of Hammerspoon 2.
 
 Not checked: anything on the owner's own screen.
+
+## Moving windows to another desktop (2026-12-25, branch `desktop-moves`)
+
+macOS 27.3 refuses Hammerspoon's request to move a window to another Space, and Hammerspoon 2 dropped the call.
+New action type `desktop` (next, previous or a number; follow the window or stay). It runs a separate helper,
+`space-mover`, which has the Dock carry the window along. Not in the starter actions.
+
+- 371 unit tests, 9 of them new.
+- `dev/desktop-test.sh`: 26 of 26 on the owner's screen (one display, three desktops, TextEdit windows): both
+  directions, by number, send and stay, no desktop on that side, a chain that snaps after arriving, two presses
+  at once, and an emergency stop during a move. It starts Hammerspoon 2 with a configuration of its own, for one
+  launch, so the owner's `init.js` is not swapped.
+- With Hammerspoon's Console open on another desktop, macOS jumps back for a moment after a window lands on an
+  empty desktop (9 of 9), and the helper corrects it. With no Hammerspoon window open: 0 of 2.
+- "Send and stay" shows the other desktop for almost 2 seconds.
+
+Not checked: several displays, full screen apps in between, and apps other than TextEdit. Not done: a way to
+install the helper, which has to be built by hand for now.
