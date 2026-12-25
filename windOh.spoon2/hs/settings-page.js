@@ -859,7 +859,7 @@ function pageMain(K, ICONS) {
       h('span', { class: 'n' }, x.title), h('span', { class: 'k' }, spec ? K.comboText(spec) : '')];
   }
 
-  // Spoons by other authors; the list and their options come from core/extras.js.
+  // Mostly Spoons by other authors; the list and their options come from core/extras.js.
   function extras() {
     const all = st.cfg.extras || (st.cfg.extras = {});
     const save = t => commit(['extras'], t);
@@ -894,14 +894,14 @@ function pageMain(K, ICONS) {
       return h('div', {}, group('',
         check(id, x.title, x.about, () => on, v => { all[x.name] = Object.assign({}, e, { enabled: v }); save(v ? 'Turned on' : 'Turned off'); }),
         h('div', { id: nid(id + '-state') }, extraState(x)),
-        on ? null : h('div', { class: 'row about' }, 'Turning it on downloads it from GitHub the first time, at a version checked for windOh; a copy you already installed is used as it is. It then runs with the same permissions as Hammerspoon.'),
+        on || x.bundled ? null : h('div', { class: 'row about' }, 'Turning it on downloads it from GitHub the first time, at a version checked for windOh; a copy you already installed is used as it is. It then runs with the same permissions as Hammerspoon.'),
         on ? [
           x.hotkey ? h('div', { class: 'row' }, h('label', { class: 'l' }, x.hotkey.label, h('span', { id: nid(id + '-clash') }, extraClash(x))),
             recorder(id + '-hotkey', () => spec, v => set('hotkey')(K.sameCombo(v, x.hotkey.def) ? undefined : v), { self: { kind: 'extra', name: x.name } }),
             h('button', { class: 'b icon', title: 'Back to the default', disabled: readOnly() || e.hotkey === undefined, onclick: () => set('hotkey')(undefined) }, '↺')) : null,
           x.options.filter(o => !o.when || get(x.options.find(p => p.key === o.when))).map(field),
         ] : null,
-        h('div', { class: 'row' }, h('span', { class: 'l about' }, x.name + ' by ' + x.author),
+        h('div', { class: 'row' }, h('span', { class: 'l about' }, x.bundled ? 'Part of windOh' : x.name + ' by ' + x.author),
           h('button', { class: 'b', title: 'Open its source on GitHub', onclick: () => send('run', { what: 'extraSource', name: x.name }) }, 'Source'))));
     };
     const X = st.data.defaults.extras;
