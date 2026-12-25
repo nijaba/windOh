@@ -114,8 +114,8 @@ const CATALOG = [
       ] },
       { key: 'fallback', label: 'All other links', hint: 'Also used while this is off or windOh is stopped.', kind: 'browser', def: 'com.apple.Safari' },
       { key: 'fallbackProfile', label: 'Chrome account for those', hint: 'Only for Google Chrome. One of the names above.', kind: 'text', suggest: 'profiles', def: '', pattern: ACCOUNT, must: ACCOUNT_MUST },
-      { key: 'rules', label: 'Sites', hint: 'The first row that matches wins. "example.com" includes its subdomains; "example.com/team" only that part of it; * stands for anything.', kind: 'list', def: [], add: 'Add Site', fields: [
-        { key: 'site', label: 'Site', kind: 'text', pattern: '^(?!(.*\\*){4})(https?://)?[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?(:[0-9]{1,5})?(/[^\\s]*)?$', must: 'must be a site such as "example.com" or "example.com/team", with at most three *' },
+      { key: 'rules', label: 'Sites', hint: 'The first row that matches wins. "example.com" includes its subdomains; "example.com/team" only that part of it; * stands for anything. "*example*" is any link with that word in its address.', kind: 'list', def: [], add: 'Add Site', fields: [
+        { key: 'site', label: 'Site', kind: 'text', pattern: '^(?:\\*[A-Za-z0-9._-]{2,60}\\*|(?!(.*\\*){4})(https?://)?[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?(:[0-9]{1,5})?(/[^\\s]*)?)$', must: 'must be a site such as "example.com" or "example.com/team", with at most three *, or a word such as "*example*"' },
         { key: 'browser', label: 'Opens in', kind: 'browser', required: true },
         { key: 'profile', label: 'Chrome account', kind: 'text', suggest: 'profiles', pattern: ACCOUNT, must: ACCOUNT_MUST },
       ] },
@@ -207,8 +207,10 @@ function splitCommand(line) {
   return !quote && out.length && /^\/./.test(out[0]) && !/[\x00-\x08\x0a-\x1f]/.test(line) ? out : null;
 }
 
-// A site from the settings as a pattern for whole links.
+// A site from the settings as a pattern for whole links. "*word*": the word is anywhere in the link.
 function siteRegex(site) {
+  const word = /^\*([^*]+)\*$/.exec(site);
+  if (word) return new RegExp(word[1].replace(/[.]/g, '\\.'), 'i');
   const m = /^(?:https?:\/\/)?([^/:]+)(:[0-9]+)?(\/.*)?$/i.exec(site);
   const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   // Links come with other letters encoded. "/team/" means the same as "/team".

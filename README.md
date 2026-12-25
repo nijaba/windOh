@@ -13,7 +13,7 @@ setups are welcome in the [issues](https://github.com/nijaba/windOh/issues).
 Install the Spoon once, from the Hammerspoon 2 Console:
 
 ```js
-hs.spoons.install('windOh', { source: 'nijaba/windOh', ref: 'v0.16.0' })
+hs.spoons.install('windOh', { source: 'nijaba/windOh', ref: 'v0.16.1' })
 ```
 
 Then load and start it in `~/.config/hammerspoon2/init.js`:
@@ -437,7 +437,8 @@ System Settings, Desktop & Dock: macOS then hands it every link.
 ```
 
 - The first row that matches wins. `example.com` includes its subdomains, `example.com/team` is only
-  that part of the site, and `*` stands for anything.
+  that part of the site, and `*` stands for anything. `*acme*` is any link with that word in its address, such as
+  `github.com/acme/app`; the text around the link or on the page doesn't count.
 - `apps` is for links no site matches. Hammerspoon can't tell which app a link comes from, so windOh goes by the
   app you were in when it opened. A link in a notification counts as from the app you were in, not the one that sent it.
 - `fallback` is the browser for all other links (Safari if you don't choose one). It also opens links

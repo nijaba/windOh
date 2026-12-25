@@ -802,3 +802,12 @@ Not checked: displays of different sharpness side by side, as when the bug was f
 quick presses, and a window with its own width. Real links handed to Hammerspoon from three apps went to the right rule,
 although Hammerspoon itself comes to the front to take them. Not checked: Hammerspoon as the default browser, and that
 Chrome used the chosen account, as the virtual machine has no Chrome.
+
+## Iteration 24: Links by a word in their address (v0.16.1, 2026-12-25)
+
+**Why:** the owner wants every link that mentions a company to open in that company's account, on any site.
+
+**What changed**
+- **Browser for links**: a site can be a word between stars, such as `*acme*`. It matches the word anywhere in the link's
+  address. Only the address counts: windOh doesn't see the message the link was in.
+- One new test (417 pass).

@@ -434,6 +434,15 @@ test('siteRegex: a site, its subdomains and its parts, but not look-alikes', () 
   ]) assert.ok(!hit(site, url), site + ' ' + url);
 });
 
+test('siteRegex: a word anywhere in the link', () => {
+  const r = X.siteRegex('*acme.io*');
+  for (const url of ['https://acme.io', 'https://www.ACME.io/x', 'https://code.example/acme.io/app', 'https://example.com/?next=https%3A%2F%2Facme.io%2F', 'https://mail.example/?authuser=me@acme.io']) assert.ok(r.test(url), url);
+  for (const url of ['https://example.com/', 'https://acmexio.com/']) assert.ok(!r.test(url), url);
+  const problem = site => X.extrasProblem({ URLDispatcher: { rules: [{ site, browser: 'com.apple.Safari' }] } });
+  for (const ok of ['*acme*', '*acme-team*', 'example.com/*acme*']) assert.equal(problem(ok), null, ok);
+  for (const bad of ['**', '*a*', '*acme', '*a b*', '*a*b*', '*x/y*']) assert.match(problem(bad) || '', /must be a site/, bad);
+});
+
 test('URLDispatcher: wrong rules are refused', () => {
   const problem = e => X.extrasProblem({ URLDispatcher: e }) || '';
   const chrome = 'com.google.Chrome';
