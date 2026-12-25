@@ -373,7 +373,6 @@ No screenshots: every window on screen was the owner's, so none go in the repo.
 - `dev/hs-switch.sh dev` had saved a config with the command-line hook still on as "stable",
   because the "ipc" switch ran first. It now leaves that line out; the owner's config was fixed.
 
-
 ## Iteration 8: the first window comes to the front (v0.5.2, 2026-12-20)
 
 **Why:** windOh raised a layout's windows from back to front so the first one would end on top,
@@ -390,7 +389,6 @@ a layout stacked everything full screen, the app in use stayed in front instead 
 
 **Checked on screen:** a stacking layout put the windows in exactly the saved order, with the first one in front and
 focused, and another layout then put every window back.
-
 
 ## Iteration 9: clearer chain mode names (v0.5.3, 2026-12-22)
 
@@ -763,3 +761,9 @@ time; a layout left the windows it didn't place as tiles; a window slow to shrin
 tiles didn't follow a change of the display's size or the Dock.
 
 Not checked on screen: more than three windows, apps with a minimum size, and changes of display while it is on.
+
+## Iteration 22: Sorting and Autozoom in the Layouts menu (v0.15.1, 2026-12-25)
+
+At the owner's request, `sort` and `autozoom` actions are listed with the layouts in the menu: a sort right after its layout,
+Autozoom last, with a checkmark while it is on. Inside a folder they stay in the folder. Layouts are each user's own settings:
+windOh comes with none. This log and a test described the owner's own layouts; those passages are now general.

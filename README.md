@@ -13,7 +13,7 @@ setups are welcome in the [issues](https://github.com/nijaba/windOh/issues).
 Install the Spoon once, from the Hammerspoon 2 Console:
 
 ```js
-hs.spoons.install('windOh', { source: 'nijaba/windOh', ref: 'v0.15.0' })
+hs.spoons.install('windOh', { source: 'nijaba/windOh', ref: 'v0.15.1' })
 ```
 
 Then load and start it in `~/.config/hammerspoon2/init.js`:
@@ -129,7 +129,7 @@ Tiles every window of a display, and grows the active one. Add an action that tu
   the desktop, becomes active. Dialogs and Spotlight change nothing.
 - **The emergency stop's keys (⌃⌥⌘ Esc) work differently while it is on:** the first press shows all the
   tiles. A second press within 2 seconds stops windOh, as usual.
-- Run the action again to turn it off: the windows go back to where they were. Stopping windOh or applying
+- It is listed with the layouts in the menu, with a checkmark while it is on. Choose it again to turn it off: the windows go back to where they were. Stopping windOh or applying
   a layout ends it too, and so does a change of displays.
 - Tiles are sorted by app name, so an app keeps its place. New windows get a tile, and closed ones leave no gap.
 - Apps with a minimum size can cover part of the tile next to them.
@@ -170,6 +170,7 @@ window of the settings file). Then add an action that sorts them, with the same 
 { "name": "Sort Work", "type": "sort", "layout": "Work" }
 ```
 
+- It is listed in the menu right after its layout.
 - It runs only when you ask, moves one window after another (1 to 2 seconds each), and comes back to the
   desktop you were on. Don't use the mouse buttons meanwhile. The emergency stop ends it.
 - If all of an app's windows in the layout have the same desktop, every window of that app goes there.

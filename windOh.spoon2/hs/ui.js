@@ -15,6 +15,9 @@ function hotkeyText(spec) {
   return ['ctrl', 'alt', 'shift', 'cmd'].filter(m => mods.includes(m)).map(m => MODS[m]).join('') + (KEYS[key] || String(key).toUpperCase());
 }
 
+// Ways to arrange every window: listed with the layouts in the menu, when they aren't in a folder.
+function isArrangement(a) { return a.type === 'sort' || a.type === 'autozoom'; }
+
 // A menu item shortcut, spelled out as hs.menubar expects: {mods, key}.
 function shortcut(spec) {
   return spec ? { mods: spec[0], key: spec[1] } : undefined;
@@ -184,7 +187,7 @@ class UI {
 
     if ((cfg.actions || []).length) {
       items.push({ title: 'Actions', disabled: true });
-      items.push(...this.actionMenu(cfg.actions));
+      items.push(...this.actionMenu(cfg.actions.filter(a => !isArrangement(a))));
       items.push({ title: 'Show Palette', shortcut: shortcut(keys.palette), fn: () => this.spoon.palette.open() });
       items.push({ title: 'Keyboard Mode', shortcut: shortcut(keys.keyboard), fn: () => hs.timer.doAfter(0.2, () => this.spoon.keyboardMode.enter()) });
       items.push({ title: '-' });
@@ -192,10 +195,17 @@ class UI {
     }
     const forSet = cfg.auto.sets[setKey];
     const forCount = cfg.auto.counts[String(n)];
-    if (!cfg.layouts.length) items.push({ title: 'No layouts yet', disabled: true });
+    const others = (cfg.actions || []).filter(isArrangement);
+    if (!cfg.layouts.length && !others.length) items.push({ title: 'No layouts yet', disabled: true });
+    // A sort comes right after its layout.
+    const sorts = l => others.filter(a => a.type === 'sort' && (l ? a.layout === l.name : !cfg.layouts.some(x => x.name === a.layout)));
     for (const l of cfg.layouts) {
       items.push({ title: l.name, checked: l.name === forSet || (!forSet && l.name === forCount), fn: () => this.engine.apply(l.name) });
+      items.push(...this.actionMenu(sorts(l)));
     }
+    items.push(...this.actionMenu(sorts(null)));
+    const zoom = this.spoon.autozoom;
+    for (const item of this.actionMenu(others.filter(a => a.type === 'autozoom'))) items.push(Object.assign(item, { checked: !!(zoom && zoom.on && zoom.name === item.title) }));
     items.push({ title: '-' });
     items.push({ title: 'Save Layout…', shortcut: shortcut(keys.save), fn: () => this.promptSave() });
     if (cfg.layouts.length) {
