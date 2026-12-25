@@ -132,6 +132,7 @@ the window along while it switches desktop. windOh looks for it at `~/.local/bin
 - You see the desktops switch, even with `"follow": false`, which brings you back afterwards.
 - "Move left a space" and "Move right a space" must be on in System Settings › Keyboard › Keyboard
   Shortcuts › Mission Control.
+- With several displays, the pointer goes to the window's display for the move, then back.
 - It stays on the window's display, and stops at the first and last desktop and at full screen apps.
 - Undo and Revert don't bring a window back to its earlier desktop.
 - It relies on undocumented parts of macOS, so an update can break it.

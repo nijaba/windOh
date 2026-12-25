@@ -694,5 +694,9 @@ New action type `desktop` (next, previous or a number; follow the window or stay
   jump: about 2 seconds from desktop 3 and 1 from desktop 2, which is macOS's own switching time. Checked with
   the helper alone (18 of 18 moves, Console open and closed), then through windOh: 26 of 26 again.
 
-Not checked: several displays, full screen apps in between, and apps other than TextEdit. Not reviewed yet. Not done: a way to
+- With an iPad as second screen: macOS switches desktops on the screen the pointer is on, so moves failed while it
+  was on the other one (3 of 3). The helper now puts the pointer on the window's screen for the move, and back
+  afterwards. 23 of 23 checks with the helper alone; windOh's code didn't change.
+
+Not checked: a second screen with several desktops, full screen apps in between, and apps other than TextEdit. Not reviewed yet. Not done: a way to
 install the helper, which has to be built by hand for now.
