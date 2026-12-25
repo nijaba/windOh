@@ -861,7 +861,10 @@ Claude: only its window was marked, hiding and stopping removed the mark, and th
 - One that isn't running, or has no window, is opened. The second is opened through an app that starts it, named in the
   settings, as only that app knows its folder and other settings.
 - A minimized window comes back from the Dock.
-- An extra can now have several shortcuts. 3 new tests (427 pass).
+- An extra can now have several shortcuts. 4 new tests (428 pass).
+
+**Sonnet's review (two small findings), both fixed:** a press soon after quitting a Claude did nothing, and of two quick
+presses the first could win.
 
 **Checked** in a temporary virtual machine on Hammerspoon 2.0.0-rc.5, with two copies of TextEdit standing in and the real
 keys: opening both, switching, and minimized windows. That found one problem, now fixed: a minimized window came back

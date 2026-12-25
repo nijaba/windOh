@@ -706,11 +706,11 @@ test('ClaudeTint: a folder typed with ~ or $HOME matches the whole path', () => 
 });
 
 function claudes(list) {
-  const drawn = [], on = {}, front = [], alerts = [], opens = [];
+  const drawn = [], on = {}, front = [], alerts = [], opens = [], apps = {};
   global.hs = {
     ui: { alert: t => ({ duration: () => ({ show() { alerts.push(t); } }) }) },
     appinfo: { pid: 1 },
-    application: { runningApplications: () => list.map(c => ({ pid: c.pid, bundleID: 'com.anthropic.claudefordesktop', activate() { front.push(c.pid); } })), on() {}, off() {} },
+    application: { runningApplications: () => list.map(c => ({ pid: c.pid, bundleID: 'com.anthropic.claudefordesktop', activate() { front.push(c.pid); } })), on(e, fn) { apps[e] = fn; }, off() {} },
     task: { runAsync: async (path, args) => { if (path === '/usr/bin/open') { opens.push(args.join(' ')); return {}; } return { stdout: list.find(c => c.pid === Number(args[2])).command }; } },
     timer: { doAfter: (s, fn) => { const t = setTimeout(fn, 0); return { stop() { clearTimeout(t); } }; } },
     window: { allWindows: () => hs.window.orderedWindows(), orderedWindows: () => list.flatMap(c => c.windows.map(w => Object.assign({ pid: c.pid, isStandard: true }, w))) },
@@ -724,7 +724,7 @@ function claudes(list) {
   };
   const file = require.resolve('../windOh.spoon2/bundled/ClaudeTint.js');
   delete require.cache[file];
-  return { tint: require(file), drawn, on, front, alerts, opens, settle: () => new Promise(r => setTimeout(r, 20)) };
+  return { tint: require(file), drawn, on, front, alerts, opens, quit: a => apps.didTerminate(a), settle: () => new Promise(r => setTimeout(r, 20)) };
 }
 const at = (id, x) => ({ id, frame: { x, y: 0, w: 100, h: 100 } });
 
@@ -765,7 +765,17 @@ test('ClaudeTint: goes to either Claude, and opens one that is not running or ha
   await w.tint.focusSecond();
   assert.match(w.alerts.splice(0).join(), /^The second Claude is not running\. To open it/);
   w.tint.opener = 'Claude Work'; await w.tint.focusSecond();
-  assert.deepEqual([w.opens, w.alerts], [['-a Claude Work'], []]);
+  assert.deepEqual([w.opens.splice(0), w.alerts], [['-a Claude Work'], []]);
+  w.tint.start(); w.quit({ bundleID: 'com.anthropic.claudefordesktop' }); await w.tint.focusSecond(); w.tint.stop();
+  assert.deepEqual(w.opens, ['-a Claude Work'], 'quit meanwhile: opened again');
+});
+
+test('ClaudeTint: of two quick presses, the last one wins', async () => {
+  const small = at(4, 0); small.isMinimized = true; small.focus = () => {};
+  const w = claudes([{ pid: 11, command: '/Applications/Claude --user-data-dir=/x/work-data', windows: [small] }, { pid: 10, command: '/Applications/Claude', windows: [at(1, 0)] }]);
+  w.tint.match = 'work-data';
+  await Promise.all([w.tint.focusSecond(), w.tint.focusMain()]);
+  assert.deepEqual(w.front, [10]);
 });
 
 test('Extras: the other shortcuts of an extra call their function, also while its marks are hidden', () => {
