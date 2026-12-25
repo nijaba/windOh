@@ -767,3 +767,17 @@ Not checked on screen: more than three windows, apps with a minimum size, and ch
 At the owner's request, `sort` and `autozoom` actions are listed with the layouts in the menu: a sort right after its layout,
 Autozoom last, with a checkmark while it is on. Inside a folder they stay in the folder. Layouts are each user's own settings:
 windOh comes with none. This log and a test described the owner's own layouts; those passages are now general.
+
+## Check: Hammerspoon's menu bar icon after the displays wake (2026-12-25)
+
+Hammerspoon 2.0.0-rc.5, which has the upstream fix for
+[#653](https://github.com/Hammerspoon/Hammerspoon2/issues/653) (the icon redrawn without end, at 100% CPU, after the
+displays woke). Run with the icon turned back on (`dockMenuBehaviour = both`), on a built-in display and a second
+one over AirPlay, both Retina.
+
+- The displays went to sleep and woke three times, with the screen locked each time. Hammerspoon stayed at or under
+  1.2% CPU and about 80 MB throughout: dark, locked, and for over a minute after the first and the last unlock.
+- It still answered commands afterwards, and no window had moved.
+- The icon stays on; the Dock-only workaround is no longer used.
+
+Not checked: displays of different sharpness side by side, as when the bug was first seen, and the Mac itself asleep.
