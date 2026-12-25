@@ -250,12 +250,27 @@ function kit() {
   const OLD_CHAIN_MODES = new Map([['all', 'together'], ['loop', 'step'], ['loopPerWindow', 'stepPerWindow']]);
   function chainModeName(mode) { return OLD_CHAIN_MODES.get(mode) || mode; }
 
+  // Chrome accounts in the links extra: every place that names one, as [object, key].
+  function accountUses(links) {
+    const rows = [].concat(links.rules || [], links.apps || []).map(r => [r, 'profile']);
+    return rows.concat([[links, 'fallbackProfile']]).filter(([o, k]) => o[k]);
+  }
+  function renameAccount(links, from, to) {
+    for (const [o, k] of accountUses(links)) if (o[k].toLowerCase() === from.toLowerCase()) o[k] = to;
+  }
+  // Whether `name` is an account, or a folder. Without a list every name is a folder.
+  function isAccount(links, name) {
+    const list = links.profiles || [], want = name.toLowerCase();
+    return !list.length || /^(default|profile \d+)$/.test(want) || list.some(p => p.name.toLowerCase() === want || p.folder.toLowerCase() === want);
+  }
+  function lostAccounts(links) { return accountUses(links).map(([o, k]) => o[k]).filter(n => !isAccount(links, n)); }
+
   // Switch an action to another type: keep the common keys, the fields the new type shares, and
   // keys windOh doesn't know (hand additions); fill the rest with defaults.
   function retype(a, type) {
     const known = new Set(COMMON);
     for (const t of Object.keys(TYPE_DEFAULTS)) for (const k of Object.keys(TYPE_DEFAULTS[t])) known.add(k);
-    known.add('chain');
+    for (const k of ['chain', 'widths', 'go']) known.add(k);
     const r = {};
     for (const [k, v] of Object.entries(a)) if (COMMON.includes(k) || !known.has(k)) r[k] = v;
     r.type = type;
@@ -265,7 +280,7 @@ function kit() {
   }
 
   return { MODS, MOD_SYMBOL, keyFromCode, modsFromEvent, normMods, keyText, comboText, sameCombo, comboProblem, extraHotkeys, comboUsers,
-    flatten, locate, renameAction, actionUsers, renameLayout, deleteLayout, freeName, TYPE_DEFAULTS, retype, chainModeName };
+    flatten, locate, renameAction, actionUsers, renameLayout, deleteLayout, freeName, TYPE_DEFAULTS, retype, chainModeName, renameAccount, isAccount, lostAccounts };
 }
 
 const K = kit();

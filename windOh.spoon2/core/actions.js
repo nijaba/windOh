@@ -19,7 +19,8 @@
 //   fullscreen {}                                toggle full screen
 //   revert   {}                                  back to the frame from before windOh first moved it
 //   layout   {layout}                            apply a saved layout
-//   autozoom {width, gap}                        on or off: tile every window, grow the active one
+//   autozoom {width, gap, widths: [{app, width}]}  on or off: tile every window, grow the active one
+//            {go: "next"|"previous"}            while it is on: make the next or previous tile active
 //   sort     {layout}                            move windows to the desktops set in a layout; needs the helper
 //   chain    {mode: "together"|"step"|"stepPerWindow", steps: [action | {ref: name}]}
 //                                                 (older names "all", "loop" and "loopPerWindow" still work)
@@ -29,6 +30,7 @@
 'use strict';
 
 const G = require('./geometry.js');
+const { cleanName } = require('./match.js');
 
 const ANCHORS = {
   topLeft: [0, 0], top: [0.5, 0], topRight: [1, 0],
@@ -334,7 +336,13 @@ function numbersProblem(a) {
     if (a[k] !== undefined && !(typeof a[k] === 'number' && Number.isFinite(a[k]))) return '"' + k + '" must be a number';
     if (a[k] !== undefined && a[k] < 0 && a.type !== 'move') return '"' + k + '" can\'t be negative';
   }
-  if (a.type === 'autozoom' && a.width !== undefined && a.width < 200) return '"width" must be 200 or more';
+  if (a.type === 'autozoom') {
+    if (a.width !== undefined && a.width < 200) return '"width" must be 200 or more';
+    if (a.go !== undefined && a.go !== 'next' && a.go !== 'previous') return '"go" must be "next" or "previous"';
+    if (a.widths !== undefined && !(Array.isArray(a.widths) && a.widths.every(r => r && typeof r.app === 'string' && r.app.trim() && Number.isFinite(r.width) && r.width >= 200))) {
+      return '"widths" must be a list such as [{ "app": "Notes", "width": 800 }], each 200 or more';
+    }
+  }
   if (a.type === 'desktop' && desktopTarget(a) === null) return '"to" must be "next", "previous" or a desktop number from 1';
   if (a.type === 'desktop' && a.follow !== undefined && typeof a.follow !== 'boolean') return '"follow" must be true or false';
   if (a.type === 'grid' && (a.x >= a.cols || a.y >= a.rows)) return 'x and y must be inside the grid';
@@ -360,14 +368,18 @@ function findCycle(actions) {
   return null;
 }
 
+// Whether `name` (an app's name or bundle ID, in any case) is the app of a window or app {app, bundleID}.
+function isApp(name, win) {
+  const want = cleanName(String(name)).toLowerCase();
+  return !!want && (want === (win.bundleID || '').toLowerCase() || want === cleanName(win.app || '').toLowerCase());
+}
+
 // App rules for new windows: [{app, title, action, delay}]. app matches the bundle ID or the
 // app name (case-insensitive); title, if given, must appear in the window title.
 function ruleFor(rules, win) {
-  const name = (win.app || '').replace(/[\u200B-\u200F\u2060\uFEFF]/g, '').trim().toLowerCase();
   for (const r of rules || []) {
     if (!r || r.enabled === false || !r.app || !r.action) continue;
-    const app = String(r.app).toLowerCase();
-    if (app !== (win.bundleID || '').toLowerCase() && app !== name) continue;
+    if (!isApp(r.app, win)) continue;
     if (r.title && !(win.title || '').toLowerCase().includes(String(r.title).toLowerCase())) continue;
     return r;
   }
@@ -386,4 +398,4 @@ function rulesProblem(rules, actions) {
   return null;
 }
 
-Object.assign(module.exports, { TYPES, desktopTarget, actionsProblem, ruleFor, rulesProblem });
+Object.assign(module.exports, { TYPES, isApp, desktopTarget, actionsProblem, ruleFor, rulesProblem });

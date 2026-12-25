@@ -472,7 +472,9 @@ function pageMain(K, ICONS) {
           check('a-follow', 'Go there with the window', 'Otherwise you come back to the desktop you were on.', () => a.follow !== false, field('follow')));
       }
       case 'layout': return group('Layout', pick('a-layout', 'Apply', '', st.cfg.layouts.map(l => [l.name, l.name]).concat(a.layout ? [] : [['', 'Choose…']]), () => a.layout || '', field('layout')));
-      case 'autozoom': return group('Autozoom', n('width', 'Width of the active window', 'In points. It gets the full height of the display.', { min: 200 }), n('gap', 'Space between tiles', 'In points.', { min: 0 }));
+      case 'autozoom': return [group('Autozoom', pick('a-go', 'What it does', 'The other two work while Autozoom is on. Give them shortcuts.', [['', 'Turns Autozoom on or off'], ['next', 'Goes to the next window'], ['previous', 'Goes to the previous window']], () => a.go || '', field('go')),
+        a.go ? null : [n('width', 'Width of the active window', 'In points. It gets the full height of the display.', { min: 200 }), n('gap', 'Space between tiles', 'In points.', { min: 0 })]),
+        a.go ? null : appWidths(a, save)];
       case 'sort': return group('Sort into desktops', pick('a-layout', 'Desktops of', 'Set each window\'s desktop in the Layouts tab. Needs a helper: see the README.', st.cfg.layouts.map(l => [l.name, l.name]).concat(a.layout ? [] : [['', 'Choose…']]), () => a.layout || '', field('layout')));
       case 'chain': {
         const sp = steps(a, save);
@@ -481,6 +483,22 @@ function pageMain(K, ICONS) {
       case 'folder': return group('Folder', pick('a-fchain', 'Shows as', '', [['', 'A submenu of its actions'], ['together', 'One action: runs every action in turn'], ['step', 'One action: runs the next one on each press'], ['stepPerWindow', 'One action: the next one per window']], () => K.chainModeName(a.chain || ''), field('chain')));
       default: return group('', h('div', { class: 'row muted' }, 'Nothing to set for this kind.'));
     }
+  }
+
+  // Autozoom's own width for some apps.
+  function appWidths(a, save) {
+    const list = a.widths || [];
+    const put = (next, text) => { if (next.length) a.widths = next; else delete a.widths; save(text); };
+    const app = (key, value, set) => textIn(key, () => value, set, { list: 'apps', 'aria-label': 'App', placeholder: 'App name or bundle ID' });
+    const add = v => { v = v.trim(); if (v) put(list.concat([{ app: v, width: a.width || 1200 }]), 'Added: now set its width'); };
+    return group('Other widths', h('div', { class: 'rows' }, h('table', { class: 'rules' },
+      h('tr', {}, h('th', {}, 'App'), h('th', { style: 'width:100px' }, 'Width (pt)'), h('th', {})),
+      list.map((r, i) => h('tr', {},
+        h('td', {}, app('a-w-app-' + i, r.app, v => { v = v.trim(); if (v) { r.app = v; put(list); } else put(list.filter(x => x !== r), 'Deleted'); })),
+        h('td', {}, h('input', { type: 'number', id: nid('a-w-' + i), value: r.width, min: 200, step: 'any', 'aria-label': 'Width', onchange: e => { r.width = e.target.value === '' ? a.width || 1200 : Number(e.target.value); put(list); } })),
+        h('td', { style: 'text-align:right' }, h('button', { class: 'b icon', title: 'Delete', onclick: () => put(list.filter(x => x !== r), 'Deleted "' + r.app + '"') }, '−')))),
+      h('tr', {}, h('td', {}, app('a-w-new', '', add)), h('td', {}), h('td', {})))),
+      h('datalist', { id: 'apps' }, st.data.apps.map(x => h('option', { value: x }))));
   }
 
   function steps(a, save) {
@@ -762,6 +780,16 @@ function pageMain(K, ICONS) {
     return by ? h('span', { class: 'hint err' }, 'Not active: used by "' + by + '"') : null;
   }
 
+  function links() { return (st.cfg.extras || {}).URLDispatcher || {}; }
+  function accounts() { return (links().profiles || []).map(p => p.name); }
+  // What can be picked for a field, and a note if what it has isn't among it.
+  function suggested(f) { return f.suggest === 'profiles' ? accounts() : f.suggest ? st.data[f.suggest] : []; }
+  function notFound(f, v) {
+    if (!f.suggest || !v || suggested(f).some(n => n.toLowerCase() === v.toLowerCase())) return null;
+    if (f.suggest === 'profiles') return K.isAccount(links(), v) ? null : h('span', { class: 'hint err' }, 'Not one of your Chrome accounts, so Chrome chooses the profile');
+    return suggested(f).length ? h('span', { class: 'hint' }, 'Not found in your Applications folders') : null;
+  }
+
   // The rows of a list option, and an empty one to add. What is typed there is kept until added, and
   // a note says so; typing doesn't redraw it, or the click that ends the typing would be lost.
   // With a name and a shortcut nothing is missing, so such a row is added by itself.
@@ -775,12 +803,10 @@ function pageMain(K, ICONS) {
       if (f.kind === 'browser') return selectEl(key, (row[f.key] ? [] : [[undefined, 'Choose…']]).concat(st.data.browsers), row[f.key], v => change(f, v), { 'aria-label': f.label, disabled: ro });
       if (f.kind === 'number') return h('input', { type: 'number', id: nid(key), value: row[f.key] == null ? f.def : row[f.key], min: f.min, max: f.max, step: 'any', 'aria-label': f.label, disabled: ro,
         onchange: e => change(f, e.target.value === '' ? undefined : Number(e.target.value)) });
-      const known = f.suggest && st.data[f.suggest];
-      const missing = known && known.length && row[f.key] && !known.includes(row[f.key]);
       // Take the suggested spelling: AppHotkeys tells upper and lower case apart.
-      const spelled = v => (known || []).find(n => n.toLowerCase() === v.toLowerCase()) || v;
+      const spelled = v => suggested(f).find(n => n.toLowerCase() === v.toLowerCase()) || v;
       return [textIn(key, () => row[f.key], v => change(f, spelled(v.trim()) || undefined), { list: f.suggest ? 'list-' + f.suggest : null, 'aria-label': f.label, disabled: ro }),
-        missing ? h('span', { class: 'hint' }, 'Not found in your Applications folders') : null];
+        notFound(f, row[f.key])];
     };
     const put = (row, f, v) => { if (v === undefined) delete row[f.key]; else row[f.key] = v; };
     const draft = st.drafts[id] || (st.drafts[id] = {});
@@ -807,7 +833,7 @@ function pageMain(K, ICONS) {
     return h('div', { class: 'rows' }, o.hint ? [h('div', {}, o.label), h('span', { class: 'about small' }, o.hint)] : null, h('table', { class: 'rules' },
       h('tr', {}, o.fields.map(f => h('th', { style: f.width ? 'width:' + f.width + 'px' : null }, f.label, f.hint ? ' (' + f.hint + ')' : '')), h('th', {})),
       rows.map((r, i) => h('tr', {},
-        o.fields.map(f => h('td', {}, cell(f, id + '-' + i + '-' + f.key, r, (g, v) => { put(r, g, v); save(rows); }, { kind: 'extra', name: x.name, row: i }),
+        o.fields.map(f => h('td', {}, cell(f, id + '-' + i + '-' + f.key, r, (g, v) => { if (o.key === 'profiles' && g === name && v) K.renameAccount(links(), r.name, v); put(r, g, v); save(rows); }, { kind: 'extra', name: x.name, row: i }),
           f.kind === 'hotkey' ? h('span', { id: nid(id + '-' + i + '-clash') }, extraRowClash(x, i)) : null)),
         h('td', { style: 'white-space:nowrap;text-align:right' },
           h('button', { class: 'b icon', title: 'Move up', disabled: ro || i === 0, onclick: () => { rows.splice(i - 1, 0, rows.splice(i, 1)[0]); save(rows, 'Moved'); } }, '↑'), ' ',
@@ -824,7 +850,7 @@ function pageMain(K, ICONS) {
     const on = e.enabled === true;
     // Also one that is on but still waits for a step from you, which its settings then name.
     const yours = s.state === 'yours';   // loaded by init.js: nothing here is used
-    const waits = (x.needs && !e[x.needs] && !yours) || (x.name === 'URLDispatcher' && s.state === 'on' && !st.data.linksHere);
+    const waits = (x.needs && !e[x.needs] && !yours) || (x.name === 'URLDispatcher' && s.state === 'on' && (!st.data.linksHere || K.lostAccounts(e).length > 0));
     const bad = on && (s.state === 'error' || !!s.clash || Object.keys(s.rows || {}).length > 0 || waits);
     const half = on && x.options.some(o => Object.keys(st.drafts['x-' + x.name + '-' + o.key] || {}).length > 0);
     const spec = on && !yours && x.hotkey && (e.hotkey !== undefined ? e.hotkey : x.hotkey.def);
@@ -851,8 +877,8 @@ function pageMain(K, ICONS) {
         if (o.kind === 'check') return check(key, o.label, o.hint, () => get(o), set(o.key));
         if (o.kind === 'browser') return pick(key, o.label, o.hint, st.data.browsers, () => get(o), set(o.key));
         if (o.kind === 'choice') return pick(key, o.label, o.hint, o.choices, () => get(o), set(o.key));
-        if (o.kind === 'text') return h('div', { class: 'row' }, h('label', { class: 'l', for: nid(key) }, o.label, h('span', { class: 'hint' }, o.hint)),
-          textIn(key, () => get(o), v => set(o.key)(v.trim() || undefined), { placeholder: o.key === x.needs ? 'Needed' : 'Optional' }));
+        if (o.kind === 'text') return h('div', { class: 'row' }, h('label', { class: 'l', for: nid(key) }, o.label, h('span', { class: 'hint' }, o.hint), notFound(o, get(o))),
+          textIn(key, () => get(o), v => set(o.key)(v.trim() || undefined), { list: o.suggest ? 'list-' + o.suggest : null, placeholder: o.key === x.needs ? 'Needed' : 'Optional' }));
         if (o.kind === 'list') return listEditor(x, o, clone(get(o)), set(o.key));
         const colorRow = (k, label, hint, value, change) => h('div', { class: 'row' },
           h('label', { class: 'l', for: nid(k) }, label, hint ? h('span', { class: 'hint' }, hint) : null), color(k, value, change));
@@ -891,6 +917,7 @@ function pageMain(K, ICONS) {
             h('div', { class: 'item' + (x === sel ? ' on' : ''), id: nid('x-' + x.name + '-line'), onclick: () => choose(x.name) }, extraLine(x)))]))),
         h('div', { class: 'detail' }, one(sel))),
       h('datalist', { id: 'list-installed' }, st.data.installed.map(a => h('option', { value: a }))),
+      h('datalist', { id: 'list-profiles' }, accounts().map(a => h('option', { value: a }))),
     ];
   }
 

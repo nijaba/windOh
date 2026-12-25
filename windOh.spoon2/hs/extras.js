@@ -112,8 +112,27 @@ class Extras {
     const to = (id, profile) => url => this.openLink(url, id, profile);
     sp.configure({
       urlPatterns: v.rules.map(r => ({ regex: X.siteRegex(r.site), handler: to(r.browser, r.profile) }))
-        .concat({ regex: /^/, handler: to() }),   // the rest; its own fallback can't use a profile or notice a missing browser
+        // The rest. Its own rules for apps don't work yet, and its fallback can't use a profile or notice a missing browser.
+        .concat({ regex: /^/, handler: url => { const r = X.rowForApp(v.apps, this.noteFront()); this.openLink(url, r && r.browser, r && r.profile); } }),
     });
+    this.watchFront(v.apps.length > 0);
+  }
+
+  // Hammerspoon doesn't say which app a link comes from, so this goes by the app in front. Getting a link can bring
+  // Hammerspoon itself to the front: then it is the app from before.
+  noteFront() {
+    try {
+      const a = hs.application.frontmost();
+      if (a && a.bundleID !== X.HAMMERSPOON) this.front = { app: a.name, bundleID: a.bundleID, path: a.bundlePath };
+    } catch (e) {}
+    return this.front;
+  }
+
+  watchFront(on) {
+    if (on === !!this.onFront) return;
+    if (on) { this.noteFront(); this.onFront = () => this.noteFront(); hs.application.on('didActivate', this.onFront); return; }
+    try { hs.application.off('didActivate', this.onFront); } catch (e) {}
+    this.onFront = null; this.front = null;
   }
 
   // Without a browser, or with one that is gone: the fallback, and Safari if that is gone too.
@@ -122,7 +141,7 @@ class Extras {
     const there = b => b && hs.application.pathForBundleID(b);
     if (!there(id)) { id = v.fallback; profile = v.fallbackProfile; }
     if (!there(id)) { id = 'com.apple.Safari'; profile = ''; }
-    const how = X.openWith(url, id, profile);
+    const how = X.openWith(url, id, X.profileFolder(v.profiles, profile));
     if (!how) return;
     const plain = () => hs.urlevent.openURLWithBundle(url, id);
     if (how.args) hs.task.runAsync('/usr/bin/open', how.args).catch(plain); else plain();
@@ -180,7 +199,7 @@ class Extras {
     } else {
       this.running.delete(name);
       try { if (sp && typeof sp.stop === 'function') sp.stop(); } catch (e) { console.log('[windOh] ' + name + ': ' + e.message); }
-      if (name === 'URLDispatcher') this.catchLinks();
+      if (name === 'URLDispatcher') { this.watchFront(false); this.catchLinks(); }
     }
   }
 

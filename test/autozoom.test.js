@@ -50,6 +50,22 @@ test('width and gap are checked', () => {
   assert.match(p({ width: 50 }), /200 or more/);
   assert.match(p({ width: '1200' }), /must be a number/);
   assert.match(p({ gap: -1 }), /negative/);
+  assert.equal(p({ go: 'next' }), null);
+  assert.match(p({ go: 'up' }), /"next" or "previous"/);
+  assert.equal(p({ widths: [{ app: 'Notes', width: 800 }] }), null);
+  for (const widths of [{}, [null], [{ app: '', width: 800 }], [{ app: 'Notes' }], [{ app: 'Notes', width: 100 }]]) assert.match(p({ widths }), /"widths" must be/);
+});
+
+test('an app can have its own width, by name or bundle ID', () => {
+  const w = [{ app: 'notes', width: 800 }, { app: 'com.x.Chat', width: 900 }];
+  assert.deepEqual([{ app: 'Notes' }, { app: 'Chat', bundleID: 'com.x.chat' }, { app: 'Mail' }, undefined].map(x => Z.widthFor(x, w, 1200)), [800, 900, 1200, 1200]);
+  assert.equal(Z.widthFor({ app: 'Notes' }, undefined, 1200), 1200);
+});
+
+test('next and previous go round, from either end when none is active', () => {
+  const n = (id, d) => Z.neighbor([5, 6, 7], id, d);
+  assert.deepEqual([n(5, 'next'), n(7, 'next'), n(5, 'previous'), n(null, 'next'), n(null, 'previous')], [6, 5, 7, 5, 7]);
+  assert.equal(Z.neighbor([], null, 'next'), null);
 });
 
 // ---- with a stand-in for Hammerspoon --------------------------------------------------------
@@ -176,4 +192,33 @@ test('a layout ends it: windows go back first, so none stays a tile', () => {
   e.apply({ name: 'Empty', windows: [], displays: [] });
   assert.equal(z.on, false);
   assert.deepEqual([...frames], before);
+});
+
+test('its own width for an app', () => {
+  const z = setup();
+  z.toggle({ width: 1200, widths: [{ app: 'app2', width: 700 }] }); flush();
+  go(z, 2); assert.equal(frames.get(2).w, 700);
+  go(z, 3); assert.equal(frames.get(3).w, 1200);
+});
+
+test('next and previous: quick presses pass over tiles, and the last one wins', () => {
+  const z = setup(), real = sys.focusIfShowing, asked = [];
+  sys.focusIfShowing = id => asked.push(id);
+  assert.equal(z.go('next'), false);                    // off
+  z.toggle({}); flush();
+  z.go('next'); assert.equal(z.zoomedId, 1);            // from all tiles
+  focus = { id: 1, standard: true, finder: false };
+  z.go('next'); z.go('next');
+  z.check();                                            // the focus still lags behind
+  assert.deepEqual([z.zoomedId, asked], [3, [1, 2, 3]]);
+  focus = { id: 3, standard: true, finder: false }; flush();
+  assert.deepEqual([z.zoomedId, z.heading], [3, null]);
+  z.go('previous'); flush();                            // macOS refused: go by what is active
+  assert.equal(z.zoomedId, 3);
+  space = 2; assert.equal(z.go('next'), false); space = 1;
+  z.go('next'); z.escape(); flush();
+  assert.deepEqual([z.zoomedId, z.heading], [null, null]);
+  z.escape(); z.go('next'); const id = z.zoomedId; focus = { id, standard: true, finder: false }; flush();
+  assert.equal(z.zoomedId, id);                         // the overview was still settling
+  sys.focusIfShowing = real;
 });

@@ -24,7 +24,7 @@ class Autozoom {
 
   start(action) {
     const o = Object.assign({}, Z.DEFAULTS, action);
-    this.width = o.width; this.gap = o.gap; this.name = o.name;
+    this.width = o.width; this.widths = o.widths; this.gap = o.gap; this.name = o.name;
     // The display of the active window, or the main one.
     const id = sys.focusedId(), f = id != null && sys.frameOf(id), all = sys.screens();
     const scr = (f && G.screenForFrame(f, all)) || all.find(s => s.uuid === sys.mainUuid()) || all[0];
@@ -32,6 +32,8 @@ class Autozoom {
     this.space = this.currentSpace();
     this.homes = new Map();      // window -> its frame from before
     this.tile = new Map();       // window -> its tile
+    this.apps = new Map();       // window -> {app, bundleID}
+    this.heading = null;         // the window the next and previous keys are going to
     this.zoomedId = null;
     this.parked = null;
     if (!this.windows().length) { this.spoon.ui.alert('No window to tile'); return false; }
@@ -51,7 +53,7 @@ class Autozoom {
     this.spoon.engine.held = false;
     for (const t of this.timers) { try { t.stop(); } catch (e) {} }
     this.timers.clear();
-    this.due = null; this.settling = false; this.parked = null;
+    this.due = null; this.settling = false; this.parked = null; this.heading = null;
     if (this.filter) { for (const e of EVENTS) { try { this.filter.off(e, this.onEvent); } catch (x) {} } try { this.filter.pause(); } catch (e) {} this.filter = null; }
     try { hs.application.off('didActivate', this.onEvent); } catch (e) {}
     if (this.tap) { try { this.tap.stop(); hs.eventtap.removeWatcher(this.tap); } catch (e) {} this.tap = null; }
@@ -76,21 +78,41 @@ class Autozoom {
   // Every window at its tile, and the Finder's desktop active. macOS can leave the focus where it was, or give it to
   // a window of the Finder. That window is then "parked": it stays a tile until it is clicked.
   overview() {
-    const was = sys.focusedId();
+    const was = sys.focusedId(), turn = this.turn = (this.turn || 0) + 1;
+    this.heading = null;
     this.place(null);
     this.settling = true;
     sys.focusDesktop();
     const done = () => {
+      if (turn !== this.turn) return;           // a key chose a window meanwhile
       this.settling = false;
       const f = sys.focusInfo();
       this.parked = f.finder || f.id === was ? f.id : null;      // else: another window was chosen meanwhile
       this.check();
     };
     this.after(0.35, () => {
+      if (turn !== this.turn) return;
       if (was == null || sys.focusedId() !== was) { done(); return; }
       sys.focusDesktop();                       // once more
       this.after(0.35, done);
     });
+  }
+
+  // The next and previous keys. Pressed quickly they pass over tiles, so what macOS says is active only counts again
+  // once they have stopped.
+  go(direction) {
+    if (!this.on) { this.spoon.ui.alert('Autozoom is off'); return false; }
+    if (this.spoon.engine.moving() || this.currentSpace() !== this.space) return false;
+    this.retile();
+    const id = Z.neighbor([...this.tile.keys()], this.zoomedId, direction);
+    if (id == null) return false;
+    const turn = this.turn = (this.turn || 0) + 1;
+    this.settling = false;
+    this.heading = id;
+    this.place(id);
+    sys.focusIfShowing(id);
+    this.after(0.5, () => { if (turn === this.turn) { this.heading = null; this.check(); } });
+    return true;
   }
 
   // ---- windows ------------------------------------------------------------------------------
@@ -107,7 +129,10 @@ class Autozoom {
   retile() {
     const now = this.windows(), area = this.area();
     if (!area || (now.length === this.tile.size && now.every(w => this.tile.has(w.id)))) return;
-    for (const w of now) if (!this.homes.has(w.id)) this.homes.set(w.id, w.frame);
+    for (const w of now) {
+      if (!this.homes.has(w.id)) this.homes.set(w.id, w.frame);
+      this.apps.set(w.id, { app: w.app, bundleID: w.bundleID });
+    }
     this.lay(now.map(w => w.id), area);
   }
 
@@ -130,7 +155,7 @@ class Autozoom {
     if (!area) return;
     this.zoomedId = zoomId;
     if (zoomId != null) this.parked = null;
-    const moves = [...this.tile].map(([id, tile]) => ({ id, frame: id === zoomId ? Z.zoomed(tile, area, this.width) : tile }));
+    const moves = [...this.tile].map(([id, tile]) => ({ id, frame: id === zoomId ? Z.zoomed(tile, area, Z.widthFor(this.apps.get(id), this.widths, this.width)) : tile }));
     sys.applyMoves(moves, { raise: false, delay: 0.3, after: (s, fn) => this.after(s, fn) });
     // Only for the newest placing: a window still shrinking must not pass for one that refuses its tile.
     const seq = this.placing = (this.placing || 0) + 1;
@@ -170,7 +195,7 @@ class Autozoom {
   }
 
   check() {
-    if (!this.on || this.settling) return;
+    if (!this.on || this.settling || this.heading != null) return;
     if (this.spoon.engine.moving()) { this.after(0.5, () => this.soon()); return; }
     if (this.currentSpace() !== this.space) return;       // another desktop, or full screen: wait
     this.retile();

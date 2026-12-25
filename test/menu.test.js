@@ -36,3 +36,8 @@ test('in a folder they stay in the folder; without any layout it says so', () =>
   const m = menu([], [{ name: 'Mine', type: 'folder', actions: [ACTS[1]] }]);
   assert.deepEqual([m.acts, m.layouts], [['Mine'], ['No layouts yet']]);
 });
+
+test('the next and previous window keys are ordinary actions', () => {
+  const m = menu([], ACTS.concat({ name: 'Next', type: 'autozoom', go: 'next' }));
+  assert.deepEqual([m.acts, m.layouts], [['Left', 'Next'], ['Sort A', 'Lost', 'Zoom']]);
+});

@@ -2,6 +2,7 @@
 'use strict';
 
 const G = require('./geometry.js');
+const { isApp } = require('./actions.js');
 
 const DEFAULTS = { width: 1200, gap: 8 };
 
@@ -26,6 +27,19 @@ function zoomed(tile, area, width) {
   return G.clamp({ x: tile.x + tile.w / 2 - w / 2, y: area.y, w, h: area.h }, area);
 }
 
+// How wide a window {app, bundleID} gets: its app's own width, or the one for all.
+function widthFor(win, widths, width) {
+  const own = (widths || []).find(r => isApp(r.app, win || {}));
+  return own ? own.width : width;
+}
+
+// The tile after (or before) one in the list, round and round. With none active: the first (or last).
+function neighbor(ids, id, direction) {
+  const i = ids.indexOf(id), n = ids.length;
+  if (!n) return null;
+  return direction === 'previous' ? ids[i < 0 ? n - 1 : (i - 1 + n) % n] : ids[(i + 1) % n];
+}
+
 // The same app is always in the same place: by name, then in the order the windows were opened.
 function order(windows) {
   return windows.slice().sort((a, b) => (a.app || '').localeCompare(b.app || '') || a.id - b.id);
@@ -42,4 +56,4 @@ function decide(focus, ids, parked) {
   return focus.standard ? 'overview' : 'keep';
 }
 
-module.exports = { DEFAULTS, tiles, zoomed, order, decide };
+module.exports = { DEFAULTS, tiles, zoomed, widthFor, neighbor, order, decide };

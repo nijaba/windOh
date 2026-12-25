@@ -630,3 +630,15 @@ test('pageData: passes extra fields and has safe fallbacks', () => {
 test('SECTIONS lists the editable sections', () => {
   assert.deepEqual(S.SECTIONS, ['options', 'actions', 'layouts', 'auto', 'keyboard', 'hover', 'rules', 'extras']);
 });
+
+test('Chrome accounts: a rename reaches every use, and a missing one is noticed', () => {
+  const { renameAccount, lostAccounts } = S.kit();
+  const e = { profiles: [{ name: 'Work', folder: 'Profile 1' }, { name: 'Guest', folder: 'Guest Profile' }], fallbackProfile: 'work', rules: [{ site: 'a.com', profile: 'Work' }, { site: 'b.com' }, { site: 'c.com', profile: 'Guest Profile' }], apps: [{ app: 'Mail', profile: 'Profile 7' }] };
+  assert.deepEqual(lostAccounts(e), []);
+  renameAccount(e, 'Work', 'Job'); e.profiles[0].name = 'Job';
+  assert.deepEqual([e.fallbackProfile, e.rules[0].profile, e.rules[1].profile, e.apps[0].profile], ['Job', 'Job', undefined, 'Profile 7']);
+  assert.deepEqual(lostAccounts(e), []);
+  e.profiles.shift();
+  assert.deepEqual(lostAccounts(e), ['Job', 'Job']);
+  assert.deepEqual(lostAccounts({ fallbackProfile: 'Other Folder' }), [], 'without a list it is a folder');
+});

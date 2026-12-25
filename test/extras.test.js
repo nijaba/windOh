@@ -440,7 +440,10 @@ test('URLDispatcher: wrong rules are refused', () => {
   assert.equal(problem({ fallback: chrome, fallbackProfile: 'Profile 1', rules: [{ site: 'example.com', browser: chrome, profile: 'Default' }] }), '');
   for (const site of ['exa mple.com', 'ftp://x.com', '*.com', '-x', 'a.com/*/*/*/*', 'mailto:me@x.com']) assert.match(problem({ rules: [{ site, browser: chrome }] }), /row 1: "site" must be a site/, site);
   assert.match(problem({ rules: [{ site: 'example.com' }] }), /row 1: "browser" is missing/);
-  assert.match(problem({ rules: [{ site: 'example.com', browser: chrome, profile: '../x' }] }), /"profile" must be the folder name/);
+  assert.match(problem({ rules: [{ site: 'example.com', browser: chrome, profile: 'a\nb' }] }), /"profile" must be a name/);
+  assert.match(problem({ profiles: [{ name: 'Work', folder: '../x' }] }), /"folder" must be the folder name/);
+  assert.match(problem({ profiles: [{ name: 'Work' }] }), /"folder" is missing/);
+  assert.match(problem({ apps: [{ app: 'Slack' }] }), /"browser" is missing/);
   assert.match(problem({ fallback: '' }), /must be a bundle ID/);
   assert.match(problem({ fallback: 'net.tenshu.hammerspoon-2' }), /send the link to itself/);
 });
@@ -540,6 +543,46 @@ test('Extras: a link callback of the user\'s own is never replaced', () => {
   w.config.extras.URLDispatcher.enabled = false;
   w.ex.sync(); w.ex.stop();
   assert.equal(global.hs.urlevent.httpCallback, mine);
+});
+
+test('profileFolder: a name from the list, or a folder; never a folder Chrome would have to make', () => {
+  const list = [{ name: 'Work', folder: 'Profile 2' }, { name: 'Default', folder: 'Profile 5' }];
+  for (const [name, want] of [['Work', 'Profile 2'], [' work ', 'Profile 2'], ['Default', 'Profile 5'], ['Profile 1', 'Profile 1'], ['profile 1', 'Profile 1'], ['Wrok', ''], ['', ''], [undefined, ''], ['../x', '']]) assert.equal(X.profileFolder(list, name), want, String(name));
+  assert.equal(X.profileFolder([{ name: 'Guest', folder: 'Guest Profile' }], 'guest profile'), 'Guest Profile');
+  for (const n of ['Default', 'Guest Profile']) assert.equal(X.profileFolder([], n), n, 'without a list, as before');
+  assert.equal(X.profileFolder(undefined, '../x'), '');
+});
+
+test('rowForApp: by name, bundle ID or file name', () => {
+  const rows = [{ app: 'WhatsApp' }, { app: 'com.tinyspeck.slackmacgap' }, { app: 'Visual Studio Code' }];
+  assert.equal(X.rowForApp(rows, { app: '\u200eWhatsApp', bundleID: 'net.whatsapp.WhatsApp' }), rows[0]);
+  assert.equal(X.rowForApp(rows, { app: 'Slack', bundleID: 'com.tinyspeck.slackmacgap' }), rows[1]);
+  assert.equal(X.rowForApp(rows, { app: 'Code', bundleID: 'com.microsoft.VSCode', path: '/Applications/Visual Studio Code.app/' }), rows[2]);
+  assert.equal(X.rowForApp(rows, { app: 'Mail', bundleID: 'com.apple.mail', path: '/System/Applications/Mail.app' }), null);
+  assert.equal(X.rowForApp(rows, null), null);
+});
+
+test('Extras: links from an app go to its account, after the sites and before the fallback', () => {
+  const chat = { name: 'Chat', bundleID: 'org.chat', bundlePath: '/Applications/Chat.app' };
+  const w = linkWorld({ enabled: true, fallback: 'com.apple.Safari', profiles: [{ name: 'Work', folder: 'Profile 2' }],
+    rules: [{ site: 'mine.com', browser: CHROME, profile: 'Default' }], apps: [{ app: 'chat', browser: CHROME, profile: 'work' }] });
+  let front = chat; const on = [];
+  Object.assign(global.hs.application, { frontmost: () => front, on: (e, fn) => on.push(fn), off: (e, fn) => on.splice(on.indexOf(fn), 1) });
+  w.ex.start(); w.ex.sync();
+  const at = p => '/usr/bin/open -n|-b|com.google.Chrome|--args|--profile-directory=' + p + '|';
+  assert.equal(on.length, 1);
+  assert.deepEqual(w.link('https://a.com/'), [at('Profile 2') + 'https://a.com/']);
+  assert.deepEqual(w.link('https://mine.com/'), [at('Default') + 'https://mine.com/'], 'a site comes first');
+  front = { name: 'Hammerspoon 2', bundleID: X.HAMMERSPOON };
+  assert.deepEqual(w.link('https://a.com/'), [at('Profile 2') + 'https://a.com/'], 'Hammerspoon came to the front to take the link');
+  front = { name: 'Mail', bundleID: 'com.apple.mail' }; on[0]();
+  front = { name: 'Hammerspoon 2', bundleID: X.HAMMERSPOON };
+  assert.deepEqual(w.link('https://a.com/'), ['open https://a.com/ in com.apple.Safari']);
+  w.config.extras.URLDispatcher.apps = []; w.ex.sync();
+  assert.equal(on.length, 0, 'nothing is watched without such a row');
+  w.config.extras.URLDispatcher.apps = [{ app: 'Chat', browser: CHROME }]; w.ex.sync();
+  w.ex.stop();
+  assert.equal(on.length, 0);
 });
 
 // ---- Statuslets ------------------------------------------------------------------------------
