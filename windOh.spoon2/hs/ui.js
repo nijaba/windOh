@@ -153,7 +153,12 @@ class UI {
     const items = [];
     for (const x of list || []) {
       if (!x || A.isHidden(x)) continue;
-      if (x.type === 'folder' && !x.chain) { items.push({ title: x.name, menu: this.actionMenu(x.actions) }); continue; }
+      if (x.type === 'autozoom' && x.go && !(this.spoon.autozoom && this.spoon.autozoom.on)) continue;   // they do nothing without it
+      if (x.type === 'folder' && !x.chain) {
+        const menu = this.actionMenu(x.actions);
+        if (menu.length) items.push({ title: x.name, menu });
+        continue;
+      }
       items.push({ title: x.name, shortcut: shortcut(x.hotkey), fn: () => this.spoon.actions.run(x.name, this.menuWin) });
     }
     return items;
@@ -183,21 +188,13 @@ class UI {
     const n = scr.length;
     const items = [];
     this.menuWin = sys.focusedId();
-    if (this.store.error) items.push({ title: '⚠︎ Settings file has an error: nothing is saved', disabled: true, tooltip: this.store.error });
+    if (this.store.error) items.push({ title: '⚠︎ Settings file has an error: nothing is saved', tooltip: this.store.error, fn: () => this.spoon.settings.open() }, { title: '-' });
 
-    if ((cfg.actions || []).length) {
-      items.push({ title: 'Actions', disabled: true });
-      items.push(...this.actionMenu(cfg.actions.filter(a => !isArrangement(a))));
-      items.push({ title: 'Show Palette', shortcut: shortcut(keys.palette), fn: () => this.spoon.palette.open() });
-      items.push({ title: 'Keyboard Mode', shortcut: shortcut(keys.keyboard), fn: () => hs.timer.doAfter(0.2, () => this.spoon.keyboardMode.enter()) });
-      items.push({ title: '-' });
-      items.push({ title: 'Layouts', disabled: true });
-    }
+    // What is picked by name: layouts, each with its sorts, then Autozoom.
     const forSet = cfg.auto.sets[setKey];
     const forCount = cfg.auto.counts[String(n)];
-    const others = (cfg.actions || []).filter(isArrangement);
+    const others = (cfg.actions || []).filter(a => isArrangement(a) && !A.isHidden(a));
     if (!cfg.layouts.length && !others.length) items.push({ title: 'No layouts yet', disabled: true });
-    // A sort comes right after its layout.
     const sorts = l => others.filter(a => a.type === 'sort' && (l ? a.layout === l.name : !cfg.layouts.some(x => x.name === a.layout)));
     for (const l of cfg.layouts) {
       items.push({ title: l.name, checked: l.name === forSet || (!forSet && l.name === forCount), fn: () => this.engine.apply(l.name) });
@@ -207,34 +204,45 @@ class UI {
     const zoom = this.spoon.autozoom;
     for (const item of this.actionMenu(others.filter(a => a.type === 'autozoom'))) items.push(Object.assign(item, { checked: !!(zoom && zoom.on && zoom.name === item.title) }));
     items.push({ title: '-' });
-    items.push({ title: 'Save Layout…', shortcut: shortcut(keys.save), fn: () => this.promptSave() });
-    if (cfg.layouts.length) {
-      items.push({ title: 'Update Layout', menu: cfg.layouts.map(l => ({ title: l.name, menu: [
-        { title: 'Replace with Current Windows', fn: () => this.engine.updateLayout(l.name, 'replace') && this.alert('Updated "' + l.name + '"') },
-        { title: 'Merge Current Windows In', fn: () => this.engine.updateLayout(l.name, 'merge') && this.alert('Updated "' + l.name + '"') },
-      ] })) });
-      items.push({ title: 'Layout Options', menu: cfg.layouts.map(l => ({ title: l.name, menu: this.optionItems(l) })) });
-      items.push({ title: 'Use Automatically', menu: [
-        { title: 'With These ' + n + ' Displays', disabled: true },
-        { title: 'None', checked: !forSet, fn: () => this.store.edit(c => C.setAutoForSet(c, setKey, null)) },
-      ].concat(cfg.layouts.map(l => ({ title: l.name, checked: l.name === forSet, fn: () => this.store.edit(c => C.setAutoForSet(c, setKey, l.name)) })))
-        .concat([{ title: '-' }, { title: 'With Any ' + n + ' Display' + (n > 1 ? 's' : ''), disabled: true },
-          { title: 'None', checked: !forCount, fn: () => this.store.edit(c => C.setAutoForCount(c, n, null)) }])
-        .concat(cfg.layouts.map(l => ({ title: l.name, checked: l.name === forCount, fn: () => this.store.edit(c => C.setAutoForCount(c, n, l.name)) }))) });
-      items.push({ title: 'Rename Layout', menu: cfg.layouts.map(l => ({ title: l.name, fn: () => this.promptRename(l.name) })) });
-      items.push({ title: 'Delete Layout', menu: cfg.layouts.map(l => ({ title: l.name, fn: () => this.confirmDelete(l.name) })) });
-    }
+
+    const acts = this.actionMenu((cfg.actions || []).filter(a => !isArrangement(a)));
+    if (acts.length) acts.push({ title: '-' });
+    items.push({ title: 'Window', menu: acts.concat([
+      { title: 'Show Palette', shortcut: shortcut(keys.palette), fn: () => this.spoon.palette.open() },
+      { title: 'Keyboard Mode', shortcut: shortcut(keys.keyboard), fn: () => hs.timer.doAfter(0.2, () => this.spoon.keyboardMode.enter()) },
+    ]) });
+    items.push({ title: 'Find Action or Layout…', shortcut: shortcut(keys.picker), fn: () => this.showPicker() });
     items.push({ title: '-' });
     const u = this.engine.undo.peek();
     items.push({ title: u ? 'Undo ' + u.label : 'Undo', disabled: !u, shortcut: shortcut(keys.undo), fn: () => this.engine.undoLast() });
     items.push({ title: 'Restore Last Arrangement', shortcut: shortcut(keys.restore), fn: () => this.engine.restoreLast() });
-    items.push({ title: 'Find Action or Layout…', shortcut: shortcut(keys.picker), fn: () => this.showPicker() });
     items.push({ title: '-' });
-    items.push({ title: 'Arrange Automatically', checked: !!cfg.options.autoApply, fn: () => this.store.edit(c => { c.options.autoApply = !c.options.autoApply; }) });
+    items.push({ title: 'Save Layout…', shortcut: shortcut(keys.save), fn: () => this.promptSave() });
+    // Without layouts it still puts back the last arrangement when displays change.
+    const auto = { title: 'Arrange Automatically', checked: !!cfg.options.autoApply, fn: () => this.store.edit(c => { c.options.autoApply = !c.options.autoApply; }) };
+    if (cfg.layouts.length) items.push({ title: 'Manage Layouts', menu: cfg.layouts.map(l => ({ title: l.name, menu: this.manageItems(l, setKey, n) })).concat([{ title: '-' }, auto]) });
+    else items.push(auto);
     items.push({ title: 'Settings…', shortcut: shortcut(keys.settings), fn: () => this.spoon.settings.open() });
-    items.push({ title: 'Open Settings File', fn: () => hs.urlevent.openURL(hs.fs.urlFromPath(this.store.path)) });
     items.push({ title: 'Stop windOh', shortcut: shortcut(keys.stop), fn: () => this.spoon.stop() });
     return items;
+  }
+
+  // Everything one can do to a layout.
+  manageItems(l, setKey, n) {
+    const auto = this.store.config.auto, name = l.name;
+    const forSet = auto.sets[setKey] === name, forCount = auto.counts[String(n)] === name;
+    const update = (mode, title) => ({ title, fn: () => { if (this.engine.updateLayout(name, mode)) this.alert('Updated "' + name + '"'); } });
+    return [
+      { title: 'Update', menu: [update('replace', 'Replace with Current Windows'), update('merge', 'Merge Current Windows In')] },
+      { title: 'Use Automatically', menu: [
+        { title: n > 1 ? 'With These ' + n + ' Displays' : 'With This Display', checked: forSet, fn: () => this.store.edit(c => C.setAutoForSet(c, setKey, forSet ? null : name)) },
+        { title: 'With Any ' + n + ' Display' + (n > 1 ? 's' : ''), checked: forCount, fn: () => this.store.edit(c => C.setAutoForCount(c, n, forCount ? null : name)) },
+      ] },
+      { title: 'Options', menu: this.optionItems(l) },
+      { title: '-' },
+      { title: 'Rename…', fn: () => this.promptRename(name) },
+      { title: 'Delete…', fn: () => this.confirmDelete(name) },
+    ];
   }
 
   optionItems(l) {
