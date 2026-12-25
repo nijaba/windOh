@@ -869,3 +869,21 @@ presses the first could win.
 **Checked** in a temporary virtual machine on Hammerspoon 2.0.0-rc.5, with two copies of TextEdit standing in and the real
 keys: opening both, switching, and minimized windows. That found one problem, now fixed: a minimized window came back
 behind the other copy. Not checked: a Claude that runs without a window.
+
+## Iteration 28: A Claude without a window (v0.19.1, 2026-12-26)
+
+**Why:** the one case iteration 27 left unchecked. Tested with the real Claude app, it was wrong: with its window closed,
+⌃⌥⌘ 1 didn't bring the main Claude back but started another copy of it on the same data folder, and both kept running.
+
+**What changed**
+- A Claude that runs without a window is now asked to show it, with the event a click in the Dock sends, addressed to that
+  one process. Only a Claude that isn't running is started.
+- This also works for the second Claude when no app that starts it is named in the settings.
+- 2 more tests (430 pass).
+
+**Sonnet's review (two small findings), both fixed:** a press while a window was on its way back could lose to the earlier
+one, and a window closed within 10 s of starting Claude didn't come back.
+
+**Checked** in a temporary virtual machine on Hammerspoon 2.0.0-rc.5, with two copies of the real Claude app, signed out,
+and the real keys: windows closed, hidden, minimized and in full screen, quick presses, and a Claude that had quit. Each time
+the right one came forward, and no extra copy started. Not checked: a Claude that is signed in.

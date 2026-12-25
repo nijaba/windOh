@@ -706,12 +706,12 @@ test('ClaudeTint: a folder typed with ~ or $HOME matches the whole path', () => 
 });
 
 function claudes(list) {
-  const drawn = [], on = {}, front = [], alerts = [], opens = [], apps = {};
+  const drawn = [], on = {}, front = [], alerts = [], opens = [], reopens = [], apps = {};
   global.hs = {
     ui: { alert: t => ({ duration: () => ({ show() { alerts.push(t); } }) }) },
     appinfo: { pid: 1 },
     application: { runningApplications: () => list.map(c => ({ pid: c.pid, bundleID: 'com.anthropic.claudefordesktop', activate() { front.push(c.pid); } })), on(e, fn) { apps[e] = fn; }, off() {} },
-    task: { runAsync: async (path, args) => { if (path === '/usr/bin/open') { opens.push(args.join(' ')); return {}; } return { stdout: list.find(c => c.pid === Number(args[2])).command }; } },
+    task: { runAsync: async (path, args) => { if (path === '/usr/bin/open') { opens.push(args.join(' ')); return {}; } if (path === '/usr/bin/osascript') { reopens.push(args.at(-1)); if (hs.failReopen) throw new Error('no'); return {}; } return { stdout: list.find(c => c.pid === Number(args[2])).command }; } },
     timer: { doAfter: (s, fn) => { const t = setTimeout(fn, 0); return { stop() { clearTimeout(t); } }; } },
     window: { allWindows: () => hs.window.orderedWindows(), orderedWindows: () => list.flatMap(c => c.windows.map(w => Object.assign({ pid: c.pid, isStandard: true }, w))) },
     windowfilter: { create: () => { const f = { setOverrideRule: () => f, on(e, fn) { on[e] = fn; }, off(e) { delete on[e]; } }; return f; } },
@@ -724,7 +724,7 @@ function claudes(list) {
   };
   const file = require.resolve('../windOh.spoon2/bundled/ClaudeTint.js');
   delete require.cache[file];
-  return { tint: require(file), drawn, on, front, alerts, opens, quit: a => apps.didTerminate(a), settle: () => new Promise(r => setTimeout(r, 20)) };
+  return { tint: require(file), drawn, on, front, alerts, opens, reopens, quit: a => apps.didTerminate(a), settle: () => new Promise(r => setTimeout(r, 20)) };
 }
 const at = (id, x) => ({ id, frame: { x, y: 0, w: 100, h: 100 } });
 
@@ -749,7 +749,7 @@ test('ClaudeTint: marks only the second Claude, and only windows nothing covers'
   assert.deepEqual([w.drawn, w.on], [[], {}]);
 });
 
-test('ClaudeTint: goes to either Claude, and opens one that is not running or has no window', async () => {
+test('ClaudeTint: goes to either Claude, and opens one that is not running', async () => {
   const small = at(4, 0); small.isMinimized = true; small.focus = () => { small.focused = true; };
   const list = [{ pid: 11, command: '/Applications/Claude --user-data-dir=/x/work-data', windows: [small] }, { pid: 10, command: '/Applications/Claude', windows: [at(1, 0)] }];
   const w = claudes(list);
@@ -758,16 +758,45 @@ test('ClaudeTint: goes to either Claude, and opens one that is not running or ha
   w.tint.match = 'work-data';
   await w.tint.focusMain(); await w.tint.focusSecond();
   assert.deepEqual([w.front, w.opens, w.alerts, small.isMinimized, small.focused], [[10, 11], [], [], false, true]);
-  list[1].windows = [];
-  await w.tint.focusMain(); await w.tint.focusMain();
-  assert.deepEqual(w.opens.splice(0), ['-n -b com.anthropic.claudefordesktop'], 'no window: opened, once');
   list.length = 0;
+  await w.tint.focusMain(); await w.tint.focusMain();
+  assert.deepEqual(w.opens.splice(0), ['-n -b com.anthropic.claudefordesktop'], 'opened once');
   await w.tint.focusSecond();
   assert.match(w.alerts.splice(0).join(), /^The second Claude is not running\. To open it/);
   w.tint.opener = 'Claude Work'; await w.tint.focusSecond();
   assert.deepEqual([w.opens.splice(0), w.alerts], [['-a Claude Work'], []]);
   w.tint.start(); w.quit({ bundleID: 'com.anthropic.claudefordesktop' }); await w.tint.focusSecond(); w.tint.stop();
   assert.deepEqual(w.opens, ['-a Claude Work'], 'quit meanwhile: opened again');
+});
+
+test('ClaudeTint: a Claude without a window is asked to show it, never started a second time', async () => {
+  const list = [{ pid: 10, command: '/Applications/Claude', windows: [] }, { pid: 11, command: '/Applications/Claude --user-data-dir=/x/work-data', windows: [] }];
+  const w = claudes(list);
+  w.tint.match = 'work-data'; w.tint.opener = 'Claude Work';
+  await w.tint.focusMain(); await w.tint.focusSecond();
+  assert.deepEqual([w.reopens.splice(0), w.front.splice(0), w.opens, w.alerts], [['10', '11'], [10, 11], [], []]);
+  w.tint.opener = ''; await w.tint.focusSecond();
+  assert.deepEqual([w.reopens.splice(0), w.alerts], [['11'], []], 'needs no opener');
+  list.push({ pid: 12, command: '/Applications/Claude', windows: [at(1, 0)] }); w.front.length = 0;
+  await w.tint.focusMain();
+  assert.deepEqual([w.reopens, w.front], [[], [12]], 'a copy with a window comes first');
+  list.splice(0, 3); await w.tint.focusMain();
+  list.push({ pid: 13, command: '/Applications/Claude', windows: [] }); await w.tint.focusMain();
+  assert.deepEqual([w.opens, w.reopens.splice(0)], [['-n -b com.anthropic.claudefordesktop'], ['13']], 'closed soon after it was opened');
+  hs.failReopen = true; await w.tint.focusMain();
+  assert.deepEqual([w.opens.length, w.alerts], [1, ['The main Claude could not be opened']], 'a failure starts nothing');
+});
+
+test('ClaudeTint: a press while a window is on its way back comes after it, and wins', async () => {
+  const list = [{ pid: 10, command: '/Applications/Claude', windows: [] }, { pid: 11, command: '/Applications/Claude --user-data-dir=/x/work-data', windows: [at(2, 0)] }];
+  const w = claudes(list), run = hs.task.runAsync;
+  w.tint.match = 'work-data';
+  let send; hs.task.runAsync = async (path, args) => { const r = await run(path, args); if (path === '/usr/bin/osascript') await new Promise(done => { send = done; }); return r; };
+  const first = w.tint.focusMain(); await w.settle();
+  const second = w.tint.focusSecond(); await w.settle();
+  assert.deepEqual(w.front, [], 'waits');
+  send(); await Promise.all([first, second]);
+  assert.deepEqual(w.front, [11]);
 });
 
 test('ClaudeTint: of two quick presses, the last one wins', async () => {

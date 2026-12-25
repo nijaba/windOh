@@ -13,7 +13,7 @@ setups are welcome in the [issues](https://github.com/nijaba/windOh/issues).
 Install the Spoon once, from the Hammerspoon 2 Console:
 
 ```js
-hs.spoons.install('windOh', { source: 'nijaba/windOh', ref: 'v0.19.0' })
+hs.spoons.install('windOh', { source: 'nijaba/windOh', ref: 'v0.19.1' })
 ```
 
 Then load and start it in `~/.config/hammerspoon2/init.js`:
@@ -381,7 +381,7 @@ open -n -a Claude --args --user-data-dir="$HOME/.claude-work"
 Put that folder, or a part of it that only it has, in the extra's settings, with a label. windOh reads it from the
 app's command line (`ps`) and draws over the window; nothing inside Claude is changed. A window that another one
 partly covers, or that is full screen, isn't marked. ⌃⌥⌘ 1 brings the main Claude to the front and ⌃⌥⌘ 2 the second one,
-also while the marks are hidden (`mainKey` and `secondKey` in the settings file). One that isn't running is opened. For the
+also while the marks are hidden (`mainKey` and `secondKey` in the settings file). One without a window shows it again, and one that isn't running is opened. For the
 second, that needs the name of an app that starts it (`opener`), such as one made in Automator with the command above.
 
 ```json
