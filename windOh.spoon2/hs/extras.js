@@ -31,7 +31,7 @@ class Extras {
   constructor(spoon) {
     this.spoon = spoon;
     this.stopped = true;
-    this.status = {};           // name -> {state: off|installing|on|yours|error, error, clash, rows: {row number: clash}}
+    this.status = {};           // name -> {state: off|installing|on|yours|error, error, clash, rows: {row number or option key: clash}}
     this.running = new Set();
     this.hidden = new Set();    // hidden with the shortcut, until pressed again
     this.paused = new Set();    // hidden by windOh for a moment (keyboard mode)
@@ -223,20 +223,21 @@ class Extras {
     try { this.setRunning(name, true); } catch (e) { this.fail(x, e); this.tell(); }
   }
 
-  press(x) {
+  // does: the function of one of its other shortcuts.
+  press(x, does = x.hotkey.does) {
     if (this.status[x.name].state !== 'on') return;
     const need = X.missing(this.config, x);
     // Without an address it can still end a session that is open.
     const sp = spoonOf(x.name);
     if (need && !(typeof sp.isConnected === 'function' && sp.isConnected())) return this.spoon.ui.alert(x.title + ': fill in "' + need + '" in windOh Settings, Extras');
-    if (x.hotkey.does !== 'hide') {
+    if (does !== 'hide') {
       if (x.name === 'Seal') {
         this.spoon.ui.pickerWin = sys.focusedId();   // act on the window that was in front
         // Both take plain keys, which now belong to the launcher.
         this.spoon.keyboardMode.exit();
         this.spoon.palette.close();
       }
-      try { sp[x.hotkey.does](); } catch (e) { this.fail(x, e); this.tell(); return; }
+      try { sp[does](); } catch (e) { this.fail(x, e); this.tell(); return; }
       // The cup can be out of sight, behind a MacBook's notch.
       if (x.name === 'Caffeine') this.spoon.ui.alert(hs.power.isSleepPrevented('display') ? 'The display stays awake' : 'The display can sleep');
       return;
@@ -265,9 +266,10 @@ class Extras {
         const user = K.comboUsers(this.config, h.spec, S.DEFAULT_HOTKEYS, S.HOTKEY_LABELS)[0] || taken.find(t => K.sameCombo(t.spec, h.spec));
         if (user) { clash(user.label); continue; }
         taken.push(h);
-        const row = h.row !== undefined && X.values(this.config, x)[x.options.find(o => o.kind === 'list').key][h.row];
+        const own = x.options.find(o => o.kind === 'hotkey' && o.key === h.row);
+        const row = h.row !== undefined && !own && X.values(this.config, x)[x.options.find(o => o.kind === 'list').key][h.row];
         try {
-          const hk = hs.hotkey.bind(h.spec[0], h.spec[1], () => (row ? this.pressRow(x, row) : this.press(x)));
+          const hk = hs.hotkey.bind(h.spec[0], h.spec[1], () => (row ? this.pressRow(x, row) : this.press(x, own && own.does)));
           if (hk) this.hotkeys.push(hk); else clash('another app');
         } catch (e) { clash('another app'); console.log('[windOh] could not bind ' + h.label + ': ' + e.message); }
       }

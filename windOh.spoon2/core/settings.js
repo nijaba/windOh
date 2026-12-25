@@ -115,7 +115,8 @@ function kit() {
     return out;
   }
 
-  // The shortcuts of an extra that is on: its own and those in its list, which have a row number.
+  // The shortcuts of an extra that is on: its own, those in its list, with their row number as "row", and those
+  // that are options, with the option's key as "row".
   function extraHotkeys(config, x) {
     const e = (config.extras && config.extras[x.name]) || {};
     if (e.enabled !== true) return [];
@@ -123,6 +124,11 @@ function kit() {
     const own = x.hotkey && (e.hotkey !== undefined ? e.hotkey : x.hotkey.def);
     if (own) out.push({ name: x.name, label: x.hotkey.label, spec: own });
     for (const o of x.options || []) {
+      if (o.kind === 'hotkey') {
+        const spec = e[o.key] !== undefined ? e[o.key] : o.def;
+        if (spec) out.push({ name: x.name, label: o.label, spec, row: o.key });
+        continue;
+      }
       const f = o.kind === 'list' && o.fields.find(k => k.kind === 'hotkey');
       if (f) (e[o.key] || []).forEach((r, row) => { if (r[f.key]) out.push({ name: x.name, label: r[o.fields[0].key], spec: r[f.key], row }); });
     }

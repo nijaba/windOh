@@ -875,6 +875,9 @@ function pageMain(K, ICONS) {
         const key = id + '-' + o.key;
         if (o.kind === 'number') return num(key, o.label, o.hint, () => get(o), set(o.key), { min: o.min, max: o.max, step: o.step, unit: o.unit });
         if (o.kind === 'check') return check(key, o.label, o.hint, () => get(o), set(o.key));
+        if (o.kind === 'hotkey') return h('div', { class: 'row' }, h('label', { class: 'l' }, o.label, h('span', { id: nid(key + '-clash') }, extraRowClash(x, o.key))),
+          recorder(key, () => get(o), v => set(o.key)(K.sameCombo(v, o.def) ? undefined : v), { self: { kind: 'extra', name: x.name, row: o.key } }),
+          h('button', { class: 'b icon', title: 'Back to the default', disabled: readOnly() || e[o.key] === undefined, onclick: () => set(o.key)(undefined) }, '↺'));
         if (o.kind === 'browser') return pick(key, o.label, o.hint, st.data.browsers, () => get(o), set(o.key));
         if (o.kind === 'choice') return pick(key, o.label, o.hint, o.choices, () => get(o), set(o.key));
         if (o.kind === 'text') return h('div', { class: 'row' }, h('label', { class: 'l', for: nid(key) }, o.label, h('span', { class: 'hint' }, o.hint), notFound(o, get(o))),
@@ -960,6 +963,10 @@ function pageMain(K, ICONS) {
       for (const [part, draw] of [['state', extraState], ['clash', extraClash], ['line', extraLine]]) {
         const el = document.getElementById(nid('x-' + x.name + '-' + part));
         if (el) el.replaceChildren(...[].concat(draw(x)).filter(Boolean));
+      }
+      for (const o of x.options.filter(p => p.kind === 'hotkey')) {
+        const el = document.getElementById(nid('x-' + x.name + '-' + o.key + '-clash'));
+        if (el) el.replaceChildren(...[extraRowClash(x, o.key)].filter(Boolean));
       }
       for (const o of x.options.filter(p => p.kind === 'list')) {
         for (let i = 0, el; (el = document.getElementById(nid('x-' + x.name + '-' + o.key + '-' + i + '-clash'))); i++) el.replaceChildren(...[extraRowClash(x, i)].filter(Boolean));

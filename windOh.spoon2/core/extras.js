@@ -21,6 +21,8 @@ const FOLDER = '^[A-Za-z0-9][A-Za-z0-9 _-]{0,99}$';
 const FOLDER_MUST = 'must be the folder name of a Chrome profile, such as "Default" or "Profile 1"';
 const ACCOUNT = '^[^\\x00-\\x1f]{1,60}$';
 const ACCOUNT_MUST = 'must be a name of at most 60 characters';
+const APP_NAME = '^(?!.*\\.app$)[^/\\x00-\\x1f]{1,255}$';
+const APP_NAME_MUST = 'must be the app\'s name as Finder shows it, such as "Visual Studio Code", without ".app"';
 const CHECK_EVERY = 300;   // seconds, as in Statuslets
 const HAMMERSPOON = 'net.tenshu.Hammerspoon-2';
 
@@ -31,7 +33,7 @@ const GROUPS = ['On screen', 'Apps and links', 'Mac and Hammerspoon'];
 // order; label and hint are for the first, lastLabel and lastHint for the last), number, check, choice (one of
 // choices: [[value, label]]), text (matching pattern, or empty), list (rows with these fields, each an
 // option of its own; the first field, the row's name, and those with "required" must be there), hotkey
-// (only in a list: a shortcut or null), browser (its bundle ID), command (see splitCommand). "when" names a check that must be on for the option to matter. "suggest" on a text
+// (a shortcut or null; outside a list, "does" is the function it calls), browser (its bundle ID), command (see splitCommand). "when" names a check that must be on for the option to matter. "suggest" on a text
 // names what the page offers while typing: installed (apps). "needs" on an extra names a text it can't
 // work without.
 // hotkey.does: the Spoon's function to call, or "hide" to stop it until pressed again.
@@ -99,7 +101,7 @@ const CATALOG = [
     about: 'Each shortcut opens its app or brings it to the front. Pressed again, it hides the app.',
     options: [
       { key: 'apps', label: 'Apps', kind: 'list', def: [], add: 'Add App', fields: [
-        { key: 'app', label: 'App', hint: 'name in the Applications folder', kind: 'text', suggest: 'installed', pattern: '^(?!.*\\.app$)[^/\\x00-\\x1f]{1,255}$', must: 'must be the app\'s name as Finder shows it, such as "Visual Studio Code", without ".app"' },
+        { key: 'app', label: 'App', hint: 'name in the Applications folder', kind: 'text', suggest: 'installed', pattern: APP_NAME, must: APP_NAME_MUST },
         { key: 'hotkey', label: 'Shortcut', kind: 'hotkey' },
       ] },
     ],
@@ -157,11 +159,14 @@ const CATALOG = [
     about: 'If you run a second Claude app with its own data folder, its windows get a colored border and a label, so you can tell the two apart.',
     options: [
       { key: 'match', label: 'Its data folder', hint: 'What you gave as --user-data-dir when starting it, or a part of that only it has.', kind: 'text', def: '', pattern: '^[^\\x00-\\x1f]{3,255}$', must: 'must be 3 to 255 characters' },
+      { key: 'opener', label: 'App that starts it', hint: 'Its shortcut below opens this app if the second Claude isn\'t running.', kind: 'text', def: '', suggest: 'installed', pattern: APP_NAME, must: APP_NAME_MUST },
       { key: 'label', label: 'Label', hint: 'Shown at the top of its windows.', kind: 'text', def: '', pattern: '^[^\\x00-\\x1f]{1,40}$', must: 'must be at most 40 characters' },
       { key: 'color', label: 'Color', kind: 'color', def: '#009E94' },
       { key: 'width', label: 'Border thickness', hint: '0 is no border.', kind: 'number', def: 5, min: 0, max: 30, step: 1, unit: 'pt' },
       { key: 'radius', label: 'Corner radius', hint: '0 is square.', kind: 'number', def: 16, min: 0, max: 60, step: 1, unit: 'pt' },
       { key: 'tint', label: 'Tint over the window', hint: '0 is none.', kind: 'number', def: 0.05, min: 0, max: 0.5, step: 0.01 },
+      { key: 'mainKey', label: 'Go to the main Claude', kind: 'hotkey', def: [HYPER, '1'], does: 'focusMain' },
+      { key: 'secondKey', label: 'Go to the second Claude', kind: 'hotkey', def: [HYPER, '2'], does: 'focusSecond' },
     ],
     needs: 'match',
     hotkey: { label: 'Show or hide the marks', def: [HYPER, 't'], does: 'hide' },
@@ -201,7 +206,8 @@ function spoonConfig(name, v) {
   if (name === 'ClaudeTint') {
     const part = i => parseInt(v.color.slice(i, i + 2), 16) / 255;
     // The app's command line has the whole path, also if ~ or $HOME was typed in the Terminal.
-    return Object.assign({}, v, { match: v.match.replace(/^(~|\$HOME|\$\{HOME\})(?=\/)/, ''), color: { red: part(1), green: part(3), blue: part(5) } });
+    const { mainKey, secondKey, ...look } = v;   // windOh binds the shortcuts
+    return Object.assign(look, { match: v.match.replace(/^(~|\$HOME|\$\{HOME\})(?=\/)/, ''), color: { red: part(1), green: part(3), blue: part(5) } });
   }
   if (name === 'ScreenSharing') return Object.assign({}, v, { host: v.host || null, user: v.user || null });
   return v;
