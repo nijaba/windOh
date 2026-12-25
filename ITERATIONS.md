@@ -677,7 +677,7 @@ unchanged.
 
 Not checked: anything on the owner's own screen.
 
-## Moving windows to another desktop (2026-12-25, branch `desktop-moves`)
+## Iteration 19: Moving windows to another desktop (v0.13.0, 2026-12-25)
 
 macOS 27.3 refuses Hammerspoon's request to move a window to another Space, and Hammerspoon 2 dropped the call.
 New action type `desktop` (next, previous or a number; follow the window or stay). It runs a separate helper,
