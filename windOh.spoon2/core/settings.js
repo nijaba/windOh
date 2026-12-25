@@ -235,6 +235,7 @@ function kit() {
     grow: { edge: 'all', amount: 10, unit: '%' },
     shrink: { edge: 'all', amount: 10, unit: '%' },
     display: { direction: 'next', proportional: true, loop: true },
+    desktop: { to: 'next', follow: true },
     fullscreen: {},
     revert: {},
     layout: { layout: '' },
@@ -304,6 +305,7 @@ function optionsProblem(o) {
     if (kind !== 'bool' && !(typeof v === 'number' && isFinite(v) && v >= 0)) return '"options.' + k + '" must be a number from 0';
     if (kind === 'int' && !(Number.isInteger(v) && v >= 1)) return '"options.' + k + '" must be a whole number from 1';
   }
+  if (o.desktopHelper !== undefined && typeof o.desktopHelper !== 'string') return '"options.desktopHelper" must be a path';
   if (o.palettePosition !== undefined && !['window', 'center'].includes(o.palettePosition)) return '"options.palettePosition" must be "window" or "center"';
   return null;
 }

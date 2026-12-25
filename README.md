@@ -90,6 +90,7 @@ Every action has a unique `name` and a `type`:
 | `grow` | `edge` (or `all`), `amount`, `unit`: grow toward an edge, staying on screen |
 | `shrink` | `edge` (or `all`), `amount`, `unit`: shrink from an edge |
 | `display` | `direction` (`next`, `previous`, `east`, `west`, `north`, `south`), `proportional`, `loop` |
+| `desktop` | `to` (`next`, `previous` or a desktop number), `follow` (default `true`): to another desktop (Space); see [Moving to another desktop](#moving-to-another-desktop) |
 | `fullscreen` | toggle full screen |
 | `revert` | back to the frame from before windOh first moved the window |
 | `layout` | `layout`: apply a saved layout |
@@ -112,6 +113,28 @@ A chain that reuses actions by name, one step per press:
   "hotkey": [["ctrl", "alt", "cmd"], "h"],
   "steps": [ { "ref": "Left Half" }, { "ref": "Right Half" } ] }
 ```
+
+### Moving to another desktop
+
+Experimental, and off until you add an action for it. macOS 27.3 no longer lets apps move windows
+between desktops (Spaces), so this needs a small helper program, `space-mover`, which has the Dock carry
+the window along while it switches desktop. windOh looks for it at `~/.local/bin/space-mover`; set
+`desktopHelper` in `options` if it is somewhere else.
+
+```json
+{ "name": "Desktops", "type": "folder", "actions": [
+  { "name": "To Next Desktop", "type": "desktop", "to": "next" },
+  { "name": "To Previous Desktop", "type": "desktop", "to": "previous" },
+  { "name": "Send to Desktop 3", "type": "desktop", "to": 3, "follow": false }
+] }
+```
+
+- You see the desktops switch, even with `"follow": false`, which brings you back afterwards.
+- "Move left a space" and "Move right a space" must be on in System Settings › Keyboard › Keyboard
+  Shortcuts › Mission Control.
+- It stays on the window's display, and stops at the first and last desktop and at full screen apps.
+- Undo and Revert don't bring a window back to its earlier desktop.
+- It relies on undocumented parts of macOS, so an update can break it.
 
 ## Keyboard mode
 
@@ -240,8 +263,8 @@ Everything is in the windOh menu bar menu. The hotkeys above do the same things.
 You can also rename and delete layouts from the menu. "Arrange Automatically" in the menu turns
 the automatic arrangement on or off.
 
-**Spaces:** windOh arranges the windows on the Spaces you can see, and can't move a window from
-one Space to another. When you unplug a display, macOS can keep that display's windows on a Space
+**Spaces:** layouts arrange the windows on the Spaces you can see, and don't move windows from
+one Space to another (an [action](#moving-to-another-desktop) can, one window at a time). When you unplug a display, macOS can keep that display's windows on a Space
 of their own. They are still open, so swipe between Spaces to reach them. When you plug the
 display back in, macOS brings them back.
 
@@ -477,6 +500,7 @@ Layouts, defaults and hotkeys are stored there too. The `options` keys and their
 | `launchTimeoutSeconds` | `10` | How long to wait for launched apps' windows |
 | `menuBar` | `true` | Show the menu bar item |
 | `palettePosition` | `"window"` | Where the palette opens: `"window"` (next to the active window) or `"center"` (middle of its screen) |
+| `desktopHelper` | not set | Path of the `space-mover` helper, if it isn't `~/.local/bin/space-mover` |
 | `defaultActionsAdded` | `true` | Set once the starter actions were added; deleting them all is respected |
 
 These options must have the right kind of value (true or false, or a number from 0; `undoDepth`
