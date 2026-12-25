@@ -33,6 +33,7 @@ class Actions {
     if (!a) { this.spoon.ui.alert('No action called "' + actionOrName + '"'); return false; }
     if (this.desktops.pending) return false;      // a window is on its way to another desktop
     if (a.type === 'layout') return !!this.engine.apply(a.layout);
+    if (a.type === 'sort') { this.desktops.sort(a.layout); return !!this.desktops.pending; }
     if (a.type === 'folder' && !a.chain) { this.spoon.ui.showPicker({ folder: a }); return true; }
     const id = winId != null ? winId : sys.focusedId();
     if (id == null) { this.spoon.ui.alert('No window to act on'); return false; }
@@ -91,6 +92,8 @@ class Actions {
       } else if (step.type === 'desktop') {
         flush(); this.desktops.move(id, step); frame = null;
         if (!this.desktops.pending) return false;   // it couldn't start: drop the later steps
+      } else if (step.type === 'sort') {
+        flush(); this.desktops.sort(step.layout); frame = sys.frameOf(id);
       } else if (step.type === 'layout') {
         flush(); this.engine.apply(step.layout, { focus: false }); frame = sys.frameOf(id);
       }

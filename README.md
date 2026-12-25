@@ -13,7 +13,7 @@ setups are welcome in the [issues](https://github.com/nijaba/windOh/issues).
 Install the Spoon once, from the Hammerspoon 2 Console:
 
 ```js
-hs.spoons.install('windOh', { source: 'nijaba/windOh', ref: 'v0.13.0' })
+hs.spoons.install('windOh', { source: 'nijaba/windOh', ref: 'v0.14.0' })
 ```
 
 Then load and start it in `~/.config/hammerspoon2/init.js`:
@@ -94,6 +94,7 @@ Every action has a unique `name` and a `type`:
 | `fullscreen` | toggle full screen |
 | `revert` | back to the frame from before windOh first moved the window |
 | `layout` | `layout`: apply a saved layout |
+| `sort` | `layout`: move windows to the desktops set in that layout; see [Sorting windows into desktops](#sorting-windows-into-desktops) |
 | `chain` | `mode` (`together`, `step`, `stepPerWindow`), `steps`: actions or `{"ref": "name"}` |
 | `folder` | `actions`, optional `chain` mode |
 
@@ -139,6 +140,26 @@ the window along while it switches desktop. windOh looks for it at `~/.local/bin
 - It ends keyboard mode, and nothing else arranges windows until the window has arrived.
 - Undo and Revert don't bring a window back to its earlier desktop.
 - It relies on undocumented parts of macOS, so an update can break it.
+
+### Sorting windows into desktops
+
+Give the windows of a layout a desktop, in the settings window's Layouts tab (or `"desktop": 2` in a
+window of the settings file). Then add an action that sorts them, with the same helper as above:
+
+```json
+{ "name": "Sort Work", "type": "sort", "layout": "Work" }
+```
+
+- It runs only when you ask, moves one window after another (1 to 2 seconds each), and comes back to the
+  desktop you were on. Don't use the mouse buttons meanwhile. The emergency stop ends it.
+- If all of an app's windows in the layout have the same desktop, every window of that app goes there.
+  Otherwise the title decides, or its last part: Chrome's ends with the profile, so each profile can have a
+  desktop. A window that fits none, or several, stays where it is.
+- It doesn't change sizes or positions, and applying the layout doesn't change desktops.
+- Windows that were on another desktop when Hammerspoon started are left out until you have shown that
+  desktop once: macOS hides them from it.
+- To bring a layout's windows together again, sort with a layout whose windows all have the same desktop. A window
+  stays on its display, so one that is on another display than that desktop is left there, and windOh says so.
 
 ## Keyboard mode
 
@@ -268,7 +289,7 @@ You can also rename and delete layouts from the menu. "Arrange Automatically" in
 the automatic arrangement on or off.
 
 **Spaces:** layouts arrange the windows on the Spaces you can see, and don't move windows from
-one Space to another (an [action](#moving-to-another-desktop) can, one window at a time). When you unplug a display, macOS can keep that display's windows on a Space
+one Space to another ([actions](#moving-to-another-desktop) can). When you unplug a display, macOS can keep that display's windows on a Space
 of their own. They are still open, so swipe between Spaces to reach them. When you plug the
 display back in, macOS brings them back.
 

@@ -19,6 +19,7 @@
 //   fullscreen {}                                toggle full screen
 //   revert   {}                                  back to the frame from before windOh first moved it
 //   layout   {layout}                            apply a saved layout
+//   sort     {layout}                            move windows to the desktops set in a layout; needs the helper
 //   chain    {mode: "together"|"step"|"stepPerWindow", steps: [action | {ref: name}]}
 //                                                 (older names "all", "loop" and "loopPerWindow" still work)
 //   folder   {actions: [...], chain?: mode}      groups actions; with "chain" it runs as a chain
@@ -271,7 +272,7 @@ module.exports = { ANCHORS, frameFor, targetScreen, flatten, findAction, isHidde
 
 // ---- checks for the settings file ----------------------------------------------------------
 
-const TYPES = ['grid', 'move', 'edge', 'center', 'resize', 'grow', 'shrink', 'display', 'desktop', 'fullscreen', 'revert', 'layout', 'chain', 'folder'];
+const TYPES = ['grid', 'move', 'edge', 'center', 'resize', 'grow', 'shrink', 'display', 'desktop', 'fullscreen', 'revert', 'layout', 'sort', 'chain', 'folder'];
 
 // Returns an error message or null. Names must be unique across all folders.
 function actionsProblem(actions) {

@@ -723,3 +723,23 @@ three displays. windOh itself is unchanged.
 
 A first run on the Mac failed because the screen was locked, which said nothing about rc.5. `dev/desktop-test.sh` now
 stops if the screen is locked, and rejects a result if it is locked at the end.
+
+## Iteration 20: Sorting windows into desktops (v0.14.0, 2026-12-25)
+
+New action type `sort`: moves the windows of a layout to the desktops set in it, with the `space-mover` helper, then
+comes back. On demand only. Each window of a layout can have a desktop, set in the settings window's Layouts tab.
+
+- A window goes where all its app's windows go; otherwise its title decides, or the title's last part (a browser's
+  profile). It never guesses: a window that fits none, or several, stays put.
+- Renaming a layout from the menu now also updates the actions that use it, as Settings already did.
+- 390 unit tests, 13 of them new.
+- `dev/m11-test.sh`: 10 of 10 on the owner's screen, with three TextEdit windows and an iPad connected: two windows
+  sorted in 3.3 seconds, the same window active afterwards, a second sort that moves nothing, gathering on desktop 1,
+  a desktop that doesn't exist, and an emergency stop during a sort. No other window changed desktop.
+- A first run failed because the test windows opened on the iPad, whose desktops have other numbers. windOh left them
+  there and said so; the test now puts them on the main display.
+
+**Review (Sonnet):** two findings, both fixed. Updating a layout lost the desktops of windows with the same title,
+and the README promised that a sort could gather windows from several displays.
+
+Not checked on screen: apps other than TextEdit, and moves of more than two desktops.

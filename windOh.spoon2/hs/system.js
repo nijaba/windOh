@@ -38,6 +38,39 @@ function windows() {
   return out;
 }
 
+// Windows on every desktop, as {id, bundleID, app, title, desktop, display}. Hammerspoon can't see a
+// window that was on another desktop when it started, until that desktop has been shown.
+function windowsOnDesktops() {
+  const out = [];
+  for (const w of hs.window.allWindows()) {
+    try {
+      if (!w.isStandard || w.isMinimized || w.isFullscreen) continue;
+      const spaces = w.spaces;
+      if (spaces.length !== 1 || spaces[0].type !== 'desktop') continue;   // on all desktops, or hidden
+      const d = describe(w);
+      if (d.title === 'windOh Settings' && /Hammerspoon/.test(d.app || '')) continue;
+      out.push({ id: d.id, bundleID: d.bundleID, app: d.app, title: d.title, desktop: Number(spaces[0].desktopNumber), display: screenOf(spaces[0]) });
+    } catch (e) { /* window closed while we looked */ }
+  }
+  return out;
+}
+
+function screenOf(space) { const s = space.screen; return s ? s.uuid : null; }
+
+// Every desktop, as {number, display, current, space}.
+function desktops() {
+  return hs.screen.allSpaces().filter(s => s.type === 'desktop')
+    .map(s => ({ number: Number(s.desktopNumber), display: screenOf(s), current: s.isCurrent, space: s }));
+}
+
+// Focuses a window again, unless it is on a desktop that isn't showing: macOS would switch to it.
+function focusIfShowing(id) {
+  try {
+    const w = id != null && hs.window.forID(id);
+    if (w && w.spaces.some(s => s.isCurrent)) w.focus();
+  } catch (e) { /* closed meanwhile */ }
+}
+
 // The front-most standard window under point p, as {id, frame}: checks frames first, so only
 // windows under the pointer cost the more expensive questions.
 function windowAt(p) {
@@ -172,4 +205,4 @@ function focusedId() {
   return w ? w.id : null;
 }
 
-module.exports = { originals, focusedId, plainRect, screens, mainUuid, windows, windowAt, setFrame, frameOf, applyMoves, bundleRunning, installedApps, browsers, linksHere, launch, hideOthers, unhide };
+module.exports = { windowsOnDesktops, desktops, focusIfShowing, originals, focusedId, plainRect, screens, mainUuid, windows, windowAt, setFrame, frameOf, applyMoves, bundleRunning, installedApps, browsers, linksHere, launch, hideOthers, unhide };

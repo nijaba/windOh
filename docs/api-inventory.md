@@ -52,7 +52,7 @@ owner: clicking **Undo** on a notification (Notification Center can't be driven 
 | Driving tests from the shell | `hs.ipc.start()` in `init.js`; CLI at `Hammerspoon 2.app/Contents/MacOS/hs2` (not on PATH) | ✅ | run |
 | Packaging | `.spoon2` bundles via `hs.spoons.load()` | ✅ | run (exists) |
 | Grid, layouts, tiling | none usable | 🔨 windOh builds its own | typed |
-| Move windows between Spaces | removed (macOS 27.3) | 🟡 through the `space-mover` helper, run with `hs.task` | run (`dev/desktop-test.sh`) |
+| Move windows between Spaces | removed (macOS 27.3) | 🟡 through the `space-mover` helper, run with `hs.task` | run (`dev/desktop-test.sh`, `dev/m11-test.sh`) |
 
 ## Measurements
 

@@ -210,7 +210,7 @@ function kit() {
     if (!l) return 'no layout called "' + from + '"';
     l.name = to;
     for (const map of [config.auto.sets, config.auto.counts]) for (const k of Object.keys(map)) if (map[k] === from) map[k] = to;
-    for (const { action } of flatten(config.actions)) if (action.type === 'layout' && action.layout === from) action.layout = to;
+    for (const { action } of flatten(config.actions)) if ((action.type === 'layout' || action.type === 'sort') && action.layout === from) action.layout = to;
     return null;
   }
 
@@ -239,6 +239,7 @@ function kit() {
     fullscreen: {},
     revert: {},
     layout: { layout: '' },
+    sort: { layout: '' },
     chain: { mode: 'together', steps: [] },
     folder: { actions: [] },
   };
