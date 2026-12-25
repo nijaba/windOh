@@ -781,3 +781,24 @@ one over AirPlay, both Retina.
 - The icon stays on; the Dock-only workaround is no longer used.
 
 Not checked: displays of different sharpness side by side, as when the bug was first seen, and the Mac itself asleep.
+
+## Iteration 23: Links by Chrome account, and Autozoom extras (v0.16.0, 2026-12-25)
+
+**Why:** the owner picked these from the list of ideas.
+
+**What changed**
+- **Browser for links**: Chrome accounts get a name once, with their folder. Sites and "all other links" then use the
+  name. Renaming an account changes it everywhere; one that is gone is flagged. Folder names still work.
+- **Links from apps**: links no site matches can go by the app you were in, such as all links from a chat app to the
+  work account. Hammerspoon doesn't say which app a link comes from, so windOh notes the app in front.
+- **Autozoom**: some apps can have their own width, and two new actions go to the next and previous window.
+- 9 new tests (416 pass).
+
+**Sonnet's review (two findings), both fixed**
+- A profile folder with another name than "Default" or "Profile 1" stopped working.
+- After renaming an account, its links went to whichever account Chrome chose.
+
+**Checked on screen** in a temporary virtual machine, on Hammerspoon 2.0.0-rc.5 (`dev/m12-test.js`, 16 of 16): both new keys,
+quick presses, and a window with its own width. Real links handed to Hammerspoon from three apps went to the right rule,
+although Hammerspoon itself comes to the front to take them. Not checked: Hammerspoon as the default browser, and that
+Chrome used the chosen account, as the virtual machine has no Chrome.

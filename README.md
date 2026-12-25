@@ -13,7 +13,7 @@ setups are welcome in the [issues](https://github.com/nijaba/windOh/issues).
 Install the Spoon once, from the Hammerspoon 2 Console:
 
 ```js
-hs.spoons.install('windOh', { source: 'nijaba/windOh', ref: 'v0.15.1' })
+hs.spoons.install('windOh', { source: 'nijaba/windOh', ref: 'v0.16.0' })
 ```
 
 Then load and start it in `~/.config/hammerspoon2/init.js`:
@@ -95,7 +95,7 @@ Every action has a unique `name` and a `type`:
 | `revert` | back to the frame from before windOh first moved the window |
 | `layout` | `layout`: apply a saved layout |
 | `sort` | `layout`: move windows to the desktops set in that layout; see [Sorting windows into desktops](#sorting-windows-into-desktops) |
-| `autozoom` | `width` (default 1200), `gap` (default 8): turn [Autozoom](#autozoom) on or off |
+| `autozoom` | `width` (default 1200), `gap` (default 8), `widths`: turn [Autozoom](#autozoom) on or off; or `go`: `next` or `previous` window while it is on |
 | `chain` | `mode` (`together`, `step`, `stepPerWindow`), `steps`: actions or `{"ref": "name"}` |
 | `folder` | `actions`, optional `chain` mode |
 
@@ -133,6 +133,15 @@ Tiles every window of a display, and grows the active one. Add an action that tu
   a layout ends it too, and so does a change of displays.
 - Tiles are sorted by app name, so an app keeps its place. New windows get a tile, and closed ones leave no gap.
 - Apps with a minimum size can cover part of the tile next to them.
+- `widths` gives some apps their own width, by app name or bundle ID:
+  `"widths": [{ "app": "Slack", "width": 900 }]`
+- Two more actions go through the windows, in the order of the tiles and round again at the end. They only work while
+  Autozoom is on, and need a shortcut to be of use:
+
+```json
+{ "name": "Next Window", "type": "autozoom", "go": "next", "hotkey": [["ctrl", "alt", "cmd"], "right"] },
+{ "name": "Previous Window", "type": "autozoom", "go": "previous", "hotkey": [["ctrl", "alt", "cmd"], "left"] }
+```
 - It stays on one display and one desktop (Space); it waits while you are on another desktop.
 
 ### Moving to another desktop
@@ -330,7 +339,7 @@ a red one that it needs attention.
 | Launcher | [Seal](https://github.com/cmsj/Spoons2) | A launcher for apps, sums and windOh's own actions and layouts | ⌃⌥⌘ A |
 | Screen sharing | [ScreenSharing](https://github.com/cmsj/Spoons2) | Connects to another Mac, or ends the session | ⌃⌥⌘ C |
 | App shortcuts | [AppHotkeys](https://github.com/cmsj/Spoons2) | Opens, shows or hides an app | Yours, one per app |
-| Browser for links | [URLDispatcher](https://github.com/cmsj/Spoons2) | Opens each link in the browser you chose for its site | |
+| Browser for links | [URLDispatcher](https://github.com/cmsj/Spoons2) | Opens each link in the browser and Chrome account you chose for its site or app | |
 | Status lights | [Statuslets](https://github.com/cmsj/Spoons2) | Shows small lights that say whether something works, such as your internet connection | |
 | Keep awake | [Caffeine](https://github.com/cmsj/Spoons2) | A cup in the menu bar that keeps the display awake | ⌃⌥⌘ N |
 
@@ -411,32 +420,36 @@ what uses it. If two rows have the same one, the first row gets it.
 
 ### URLDispatcher
 
-Links you click in other apps open in the browser you set for their site, and in the Chrome profile
-you set, if you use several. After turning it on, choose Hammerspoon 2 as the default web browser in
+Links you click in other apps open in the browser you set for their site or for the app, and in the Chrome
+account (profile) you set, if you use several. After turning it on, choose Hammerspoon 2 as the default web browser in
 System Settings, Desktop & Dock: macOS then hands it every link.
 
 ```json
 "URLDispatcher": { "enabled": true,
-  "fallback": "com.google.Chrome", "fallbackProfile": "Default",
+  "profiles": [ { "name": "Home", "folder": "Default" }, { "name": "Work", "folder": "Profile 1" } ],
+  "fallback": "com.google.Chrome", "fallbackProfile": "Home",
   "rules": [
-    { "site": "github.com/my-team", "browser": "com.google.Chrome", "profile": "Profile 1" },
+    { "site": "github.com/my-team", "browser": "com.google.Chrome", "profile": "Work" },
     { "site": "apple.com", "browser": "com.apple.Safari" }
-  ]
+  ],
+  "apps": [ { "app": "Slack", "browser": "com.google.Chrome", "profile": "Work" } ]
 }
 ```
 
 - The first row that matches wins. `example.com` includes its subdomains, `example.com/team` is only
   that part of the site, and `*` stands for anything.
+- `apps` is for links no site matches. Hammerspoon can't tell which app a link comes from, so windOh goes by the
+  app you were in when it opened. A link in a notification counts as from the app you were in, not the one that sent it.
 - `fallback` is the browser for all other links (Safari if you don't choose one). It also opens links
   while URLDispatcher is off, after the emergency stop, and when a site's browser is gone. If windOh
   starts with an error in its settings file, links open in Safari until it is fixed.
-- A Chrome profile is the name of its folder, which must exist: open `chrome://version` in that
-  profile and take the last part of "Profile Path", such as `Default` or `Profile 1`.
+- `profiles` names your Chrome accounts, once. To find a folder, open `chrome://version` in that account and take the
+  last part of "Profile Path", such as `Default` or `Profile 1`. The folder must exist. A folder's own name
+  works too. Once you have a list, Chrome chooses the account for a name that isn't in it.
 - **Links need Hammerspoon.** While it is the default browser, a link clicked when Hammerspoon isn't
   running, or while it starts, can be lost. Before you quit or remove Hammerspoon or windOh for good,
   choose another default browser.
-- Links you click inside a browser stay in that browser. Rules can't depend on the app a link comes
-  from: Hammerspoon 2.0.0-rc.1 doesn't say which app that is.
+- Links you click inside a browser stay in that browser.
 - If your `init.js` already takes links with `hs.urlevent.httpCallback`, windOh leaves that alone and
   URLDispatcher doesn't start.
 - URLDispatcher writes the links it handles to the Hammerspoon Console.

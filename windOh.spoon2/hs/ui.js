@@ -16,7 +16,7 @@ function hotkeyText(spec) {
 }
 
 // Ways to arrange every window: listed with the layouts in the menu, when they aren't in a folder.
-function isArrangement(a) { return a.type === 'sort' || a.type === 'autozoom'; }
+function isArrangement(a) { return a.type === 'sort' || (a.type === 'autozoom' && !a.go); }
 
 // A menu item shortcut, spelled out as hs.menubar expects: {mods, key}.
 function shortcut(spec) {
@@ -32,7 +32,7 @@ function describeAction(a) {
     case 'display': return 'Move to another display';
     case 'desktop': return a.to === 'previous' ? 'Move to the previous desktop' : typeof a.to === 'number' ? 'Move to desktop ' + a.to : 'Move to the next desktop';
     case 'layout': return 'Layout ' + a.layout;
-    case 'autozoom': return 'Tile every window, grow the active one';
+    case 'autozoom': return a.go ? 'Autozoom: ' + a.go + ' window' : 'Tile every window, grow the active one';
     case 'sort': return 'Sort into the desktops of ' + a.layout;
     default: return a.type.charAt(0).toUpperCase() + a.type.slice(1);
   }

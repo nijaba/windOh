@@ -13,8 +13,13 @@ const MODS = ['ctrl', 'alt', 'shift', 'cmd'];
 // The commit was read and tried before it was put here. Do the same before changing it.
 const CMSJ = { author: 'Chris Jones', source: 'cmsj/Spoons2', ref: '59c179a0ffad418d9a58444a2e558e0dba4e32dd' };
 
-const PROFILE = '^[A-Za-z0-9][A-Za-z0-9 _-]{0,99}$';
-const PROFILE_MUST = 'must be the folder name of a Chrome profile, such as "Default" or "Profile 1"';
+const { cleanName } = require('./match.js');
+const { isApp } = require('./actions.js');
+
+const FOLDER = '^[A-Za-z0-9][A-Za-z0-9 _-]{0,99}$';
+const FOLDER_MUST = 'must be the folder name of a Chrome profile, such as "Default" or "Profile 1"';
+const ACCOUNT = '^[^\\x00-\\x1f]{1,60}$';
+const ACCOUNT_MUST = 'must be a name of at most 60 characters';
 const CHECK_EVERY = 300;   // seconds, as in Statuslets
 const HAMMERSPOON = 'net.tenshu.Hammerspoon-2';
 
@@ -101,14 +106,23 @@ const CATALOG = [
   }, CMSJ),
   Object.assign({
     name: 'URLDispatcher', title: 'Browser for links', group: 'Apps and links',
-    about: 'Links you click in other apps open in the browser, and Chrome profile, that you set for their site.',
+    about: 'Links you click in other apps open in the browser, and Chrome account, that you set for their site or for the app.',
     options: [
+      { key: 'profiles', label: 'Chrome accounts', hint: 'Give each Chrome profile a name to use below. Its folder is the last part of "Profile Path" on the page chrome://version, opened in that profile, such as Default or Profile 1.', kind: 'list', def: [], add: 'Add Account', fields: [
+        { key: 'name', label: 'Name', kind: 'text', pattern: ACCOUNT, must: ACCOUNT_MUST },
+        { key: 'folder', label: 'Folder', kind: 'text', required: true, pattern: FOLDER, must: FOLDER_MUST },
+      ] },
       { key: 'fallback', label: 'All other links', hint: 'Also used while this is off or windOh is stopped.', kind: 'browser', def: 'com.apple.Safari' },
-      { key: 'fallbackProfile', label: 'Chrome profile for those', hint: 'Only for Google Chrome. The last part of "Profile Path" on the page chrome://version, such as Default or Profile 1.', kind: 'text', def: '', pattern: PROFILE, must: PROFILE_MUST },
+      { key: 'fallbackProfile', label: 'Chrome account for those', hint: 'Only for Google Chrome. One of the names above.', kind: 'text', suggest: 'profiles', def: '', pattern: ACCOUNT, must: ACCOUNT_MUST },
       { key: 'rules', label: 'Sites', hint: 'The first row that matches wins. "example.com" includes its subdomains; "example.com/team" only that part of it; * stands for anything.', kind: 'list', def: [], add: 'Add Site', fields: [
         { key: 'site', label: 'Site', kind: 'text', pattern: '^(?!(.*\\*){4})(https?://)?[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?(:[0-9]{1,5})?(/[^\\s]*)?$', must: 'must be a site such as "example.com" or "example.com/team", with at most three *' },
         { key: 'browser', label: 'Opens in', kind: 'browser', required: true },
-        { key: 'profile', label: 'Chrome profile', kind: 'text', pattern: PROFILE, must: PROFILE_MUST },
+        { key: 'profile', label: 'Chrome account', kind: 'text', suggest: 'profiles', pattern: ACCOUNT, must: ACCOUNT_MUST },
+      ] },
+      { key: 'apps', label: 'Links from apps', hint: 'For links no site above matches. It goes by the app you were in when the link opened.', kind: 'list', def: [], add: 'Add App', fields: [
+        { key: 'app', label: 'App', kind: 'text', suggest: 'installed', pattern: '^[^/\\x00-\\x1f]{1,255}$', must: 'must be the name of an app' },
+        { key: 'browser', label: 'Opens in', kind: 'browser', required: true },
+        { key: 'profile', label: 'Chrome account', kind: 'text', suggest: 'profiles', pattern: ACCOUNT, must: ACCOUNT_MUST },
       ] },
     ],
     hotkey: null,
@@ -217,6 +231,22 @@ function browserId(id) {
   return ['com.apple.Safari', 'com.google.Chrome', HAMMERSPOON].find(k => k.toLowerCase() === String(id).toLowerCase()) || id;
 }
 
+// The folder of a Chrome account named in the settings. A folder's own name works too, and without a list every name is
+// a folder, as before v0.16.0. '' if it is neither: Chrome would make a new, empty profile for a folder it doesn't know.
+function profileFolder(profiles, name) {
+  const want = cleanName(String(name || '')).toLowerCase();
+  const list = profiles || [], by = k => want && list.find(r => cleanName(r[k]).toLowerCase() === want);
+  const p = by('name') || by('folder');
+  if (!list.length) return new RegExp(FOLDER).test(name || '') ? name : '';
+  return p ? p.folder : /^(default|profile [0-9]+)$/.test(want) ? want.replace(/^./, c => c.toUpperCase()) : '';
+}
+
+// The row for links from the app in front, {app, bundleID, path}, or null. Its name can differ from its file's.
+function rowForApp(rows, front) {
+  const file = String((front && front.path) || '').replace(/\/$/, '').replace(/^.*\//, '').replace(/\.app$/, '');
+  return (front && rows.find(r => isApp(r.app, front) || isApp(r.app, { app: file }))) || null;
+}
+
 // How to open a link: {bundleID} or {args} for /usr/bin/open, or null if it isn't a web link.
 // The link is one argument of its own, never part of a command line.
 function openWith(url, bundleID, profile) {
@@ -310,4 +340,4 @@ function onlyOurInstalls(paths, names) {
   return paths.length > 0 && paths.every(p => names.some(n => p.startsWith('Spoons/' + n + '/') || p.startsWith('Spoons/' + n + '.spoon2/')));
 }
 
-module.exports = { CATALOG, GROUPS, HAMMERSPOON, splitCommand, siteRegex, browserId, openWith, find, isEnabled, values, spoonConfig, missing, matchRows, hotkeyOf, sourceURL, extrasProblem, onlyOurInstalls };
+module.exports = { CATALOG, GROUPS, HAMMERSPOON, splitCommand, siteRegex, browserId, profileFolder, rowForApp, openWith, find, isEnabled, values, spoonConfig, missing, matchRows, hotkeyOf, sourceURL, extrasProblem, onlyOurInstalls };

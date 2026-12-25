@@ -16,7 +16,7 @@ link() {   # name, path, wanted browser
 }
 state() { hs "windOhDev.extras.status.URLDispatcher.state"; }
 config() { hs "const c = JSON.parse(hs.fs.read(windOhDev.store.path)); c.extras = $1; hs.fs.write(windOhDev.store.path, JSON.stringify(c)); 'ok'" >/dev/null; sleep 1.2; }
-R="fallback: 'com.apple.Safari', rules: [{ site: '127.0.0.1:$PORT/work', browser: 'com.google.Chrome', profile: 'Default' }, { site: '127.0.0.1/plain', browser: 'com.google.Chrome' }]"
+R="fallback: 'com.apple.Safari', rules: [{ site: '127.0.0.1:$PORT/work', browser: 'com.google.Chrome', profile: 'test' }, { site: '127.0.0.1/plain', browser: 'com.google.Chrome' }], profiles: [{ name: 'Test', folder: 'Default' }]"
 
 config "{ URLDispatcher: { enabled: true, $R } }"
 for i in {1..40}; do [ "$(state)" = on ] && break; sleep 0.4; done
@@ -26,6 +26,12 @@ link "A site opens in its browser and profile" "/work/a?x=1&y=%20z" Chrome
 link "A look-alike path goes to the fallback" "/workshop" Safari
 link "Any other link goes to the fallback" "/other" Safari
 link "A site without a profile" "/plain" Chrome
+F=$(hs "hs.application.frontmost().name" | tail -1)      # whatever app the owner has in front
+config "{ URLDispatcher: { enabled: true, $R, apps: [{ app: '$F', browser: 'com.google.Chrome' }] } }"
+link "From the app in front ($F)" "/other" Chrome
+config "{ URLDispatcher: { enabled: true, $R, apps: [{ app: 'No Such App', browser: 'com.google.Chrome' }] } }"
+link "From another app" "/other" Safari
+config "{ URLDispatcher: { enabled: true, $R } }"
 hs "windOhDev.stop(); 1" >/dev/null; sleep 0.5
 link "After the emergency stop" "/work/stopped" Safari
 hs "windOhDev.start(); 1" >/dev/null; sleep 1.5

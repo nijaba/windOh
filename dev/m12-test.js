@@ -21,7 +21,7 @@
     const tiles = [a, b, c].map(fr);
     check('on: three equal tiles', [z.on, new Set(tiles.map(t => t[2] + 'x' + t[3])).size, new Set(tiles.map(t => t[0] + ',' + t[1])).size], [true, 1, 3]);
     lines.push('  tiles ' + JSON.stringify(tiles));
-    const big = w => { const f = fr(w); return Math.abs(f[2] - 1200) <= 3 && Math.abs(f[3] - f0.h) <= 25; };
+    const big = w => { const f = fr(w); return Math.abs(f[2] - Math.min(1200, f0.w)) <= 3 && Math.abs(f[3] - f0.h) <= 25; };
     await front(b); check('b grows', [big(a), big(b), big(c)], [false, true, false]);
     lines.push('  b ' + fr(b) + ' on ' + f0.w + 'x' + f0.h);
     const t = Date.now(); c.focus(); let ms = null;
@@ -32,6 +32,14 @@
     check('all at their tiles, none active', [[a, b, c].every((w, i) => near(fr(w), tiles[i])), ids.includes((hs.window.focusedWindow() || {}).id)], [true, false]);
     await front(c); check('the same window grows again', big(c), true);
     check('nothing is remembered as an arrangement', W.engine.held, true);
+    const go = d => W.actions.run({ name: d, type: 'autozoom', go: d }), who = () => [a, b, c].findIndex(w => w.id === (hs.window.focusedWindow() || {}).id);
+    const at = () => [z.tile.has(z.zoomedId) ? [a, b, c].findIndex(w => w.id === z.zoomedId) : null, who()];
+    const seq = [...z.tile.keys()].map(id => [a, b, c].findIndex(w => w.id === id)), here = seq.indexOf(2);
+    go('next'); await sleep(1.2); check('next: active and big', [at(), big([a, b, c][seq[(here + 1) % 3]])], [Array(2).fill(seq[(here + 1) % 3]), true]);
+    go('previous'); await sleep(1.2); check('previous: back again', [at(), big(c)], [[2, 2], true]);
+    go('next'); go('next'); await sleep(1.4); check('two quick presses', at(), Array(2).fill(seq[(here + 2) % 3]));
+    z.escape(); await sleep(1.2); z.lastPress = 0; go('next'); await sleep(1.4); check('next from all tiles: the first', at(), Array(2).fill(seq[0]));
+    z.widths = [{ app: 'TextEdit', width: 900 }]; go('next'); await sleep(1.2); check('its own width', Math.abs(fr([a, b, c][seq[1]])[2] - 900) <= 3, true);
     W.actions.run({ name: 'Autozoom', type: 'autozoom' }); await sleep(0.8);
     check('off: all back where they were', [a, b, c].map((w, i) => near(fr(w), before[i])), [true, true, true]);
     W.actions.run({ name: 'Autozoom', type: 'autozoom' }); await sleep(1); await front(a);
