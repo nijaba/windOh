@@ -24,7 +24,7 @@ class Autozoom {
 
   start(action) {
     const o = Object.assign({}, Z.DEFAULTS, action);
-    this.width = o.width; this.gap = o.gap;
+    this.width = o.width; this.gap = o.gap; this.name = o.name;
     // The display of the active window, or the main one.
     const id = sys.focusedId(), f = id != null && sys.frameOf(id), all = sys.screens();
     const scr = (f && G.screenForFrame(f, all)) || all.find(s => s.uuid === sys.mainUuid()) || all[0];
