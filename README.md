@@ -13,7 +13,7 @@ setups are welcome in the [issues](https://github.com/nijaba/windOh/issues).
 Install the Spoon once, from the Hammerspoon 2 Console:
 
 ```js
-hs.spoons.install('windOh', { source: 'nijaba/windOh', ref: 'v0.14.0' })
+hs.spoons.install('windOh', { source: 'nijaba/windOh', ref: 'v0.15.0' })
 ```
 
 Then load and start it in `~/.config/hammerspoon2/init.js`:
@@ -95,6 +95,7 @@ Every action has a unique `name` and a `type`:
 | `revert` | back to the frame from before windOh first moved the window |
 | `layout` | `layout`: apply a saved layout |
 | `sort` | `layout`: move windows to the desktops set in that layout; see [Sorting windows into desktops](#sorting-windows-into-desktops) |
+| `autozoom` | `width` (default 1200), `gap` (default 8): turn [Autozoom](#autozoom) on or off |
 | `chain` | `mode` (`together`, `step`, `stepPerWindow`), `steps`: actions or `{"ref": "name"}` |
 | `folder` | `actions`, optional `chain` mode |
 
@@ -114,6 +115,25 @@ A chain that reuses actions by name, one step per press:
   "hotkey": [["ctrl", "alt", "cmd"], "h"],
   "steps": [ { "ref": "Left Half" }, { "ref": "Right Half" } ] }
 ```
+
+### Autozoom
+
+Tiles every window of a display, and grows the active one. Add an action that turns it on and off:
+
+```json
+{ "name": "Autozoom", "type": "autozoom", "width": 1200 }
+```
+
+- Every window on the display you are on becomes a tile. The one you click, or switch to, becomes `width`
+  points wide and as tall as the display, over its tile. It goes back to its tile when another window, or
+  the desktop, becomes active. Dialogs and Spotlight change nothing.
+- **The emergency stop's keys (⌃⌥⌘ Esc) work differently while it is on:** the first press shows all the
+  tiles. A second press within 2 seconds stops windOh, as usual.
+- Run the action again to turn it off: the windows go back to where they were. Stopping windOh or applying
+  a layout ends it too, and so does a change of displays.
+- Tiles are sorted by app name, so an app keeps its place. New windows get a tile, and closed ones leave no gap.
+- Apps with a minimum size can cover part of the tile next to them.
+- It stays on one display and one desktop (Space); it waits while you are on another desktop.
 
 ### Moving to another desktop
 

@@ -299,7 +299,7 @@ function pageMain(K, ICONS) {
   // ---- Actions ----------------------------------------------------------------------------
   const TYPE_NAMES = [['grid', 'Grid area'], ['move', 'Move by'], ['edge', 'Move to edge'], ['center', 'Center'],
     ['resize', 'Resize'], ['grow', 'Grow'], ['shrink', 'Shrink'], ['display', 'Move to display'], ['desktop', 'Move to desktop'],
-    ['fullscreen', 'Toggle full screen'], ['revert', 'Revert'], ['layout', 'Apply layout'], ['sort', 'Sort into desktops'], ['chain', 'Chain'], ['folder', 'Folder']];
+    ['fullscreen', 'Toggle full screen'], ['revert', 'Revert'], ['layout', 'Apply layout'], ['sort', 'Sort into desktops'], ['autozoom', 'Autozoom'], ['chain', 'Chain'], ['folder', 'Folder']];
   const EDGES8 = [['left', 'Left'], ['right', 'Right'], ['top', 'Top'], ['bottom', 'Bottom'], ['topLeft', 'Top left'], ['topRight', 'Top right'], ['bottomLeft', 'Bottom left'], ['bottomRight', 'Bottom right']];
   const ANCHORS = [['topLeft', 'Top left'], ['top', 'Top'], ['topRight', 'Top right'], ['left', 'Left'], ['center', 'Center'], ['right', 'Right'], ['bottomLeft', 'Bottom left'], ['bottom', 'Bottom'], ['bottomRight', 'Bottom right']];
   const UNITS = [['pt', 'points'], ['%', '% of display']];
@@ -472,6 +472,7 @@ function pageMain(K, ICONS) {
           check('a-follow', 'Go there with the window', 'Otherwise you come back to the desktop you were on.', () => a.follow !== false, field('follow')));
       }
       case 'layout': return group('Layout', pick('a-layout', 'Apply', '', st.cfg.layouts.map(l => [l.name, l.name]).concat(a.layout ? [] : [['', 'Choose…']]), () => a.layout || '', field('layout')));
+      case 'autozoom': return group('Autozoom', n('width', 'Width of the active window', 'In points. It gets the full height of the display.', { min: 200 }), n('gap', 'Space between tiles', 'In points.', { min: 0 }));
       case 'sort': return group('Sort into desktops', pick('a-layout', 'Desktops of', 'Set each window\'s desktop in the Layouts tab. Needs a helper: see the README.', st.cfg.layouts.map(l => [l.name, l.name]).concat(a.layout ? [] : [['', 'Choose…']]), () => a.layout || '', field('layout')));
       case 'chain': {
         const sp = steps(a, save);

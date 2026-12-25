@@ -205,4 +205,20 @@ function focusedId() {
   return w ? w.id : null;
 }
 
-module.exports = { windowsOnDesktops, desktops, focusIfShowing, originals, focusedId, plainRect, screens, mainUuid, windows, windowAt, setFrame, frameOf, applyMoves, bundleRunning, installedApps, browsers, linksHere, launch, hideOthers, unhide };
+// The active window as {id, standard, finder}; id null: none. finder: the Finder is in front.
+function focusInfo() {
+  const app = hs.application.frontmost(), finder = !!app && app.bundleID === 'com.apple.finder';
+  const w = hs.window.focusedWindow();
+  try { return { id: w ? w.id : null, standard: !!w && w.isStandard, finder }; } catch (e) { return { id: null, standard: false, finder }; }
+}
+
+// Makes the desktop active, so that no app's window is.
+function focusDesktop() {
+  const f = hs.application.matchingBundleID('com.apple.finder');
+  // Not activate(): for an app without windows that is a request macOS often ignores.
+  try { if (f) f.setFrontmost(false); } catch (e) {}
+}
+
+function pointer() { const p = hs.mouse.absolutePosition; return p ? { x: p.x, y: p.y } : null; }
+
+module.exports = { focusInfo, focusDesktop, pointer, windowsOnDesktops, desktops, focusIfShowing, originals, focusedId, plainRect, screens, mainUuid, windows, windowAt, setFrame, frameOf, applyMoves, bundleRunning, installedApps, browsers, linksHere, launch, hideOthers, unhide };
