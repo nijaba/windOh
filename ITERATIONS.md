@@ -689,10 +689,10 @@ New action type `desktop` (next, previous or a number; follow the window or stay
   at once, and an emergency stop during a move. It starts Hammerspoon 2 with a configuration of its own, for one
   launch, so the owner's `init.js` is not swapped.
 - With Hammerspoon's Console open on another desktop, macOS jumps back for a moment after a window lands on an
-  empty desktop (9 of 9), and the helper corrects it. With no Hammerspoon window open: 0 of 2.
+  empty desktop (9 of 9), and the helper corrects it. With no Hammerspoon window open: 0 of 4.
 - "Send and stay" took 3.2 seconds to be back from desktop 3. The helper now goes back before it watches for the
   jump: about 2 seconds from desktop 3 and 1 from desktop 2, which is macOS's own switching time. Checked with
-  the helper alone (18 of 18 moves, Console open and closed), not again through windOh.
+  the helper alone (18 of 18 moves, Console open and closed), then through windOh: 26 of 26 again.
 
-Not checked: several displays, full screen apps in between, and apps other than TextEdit. Not done: a way to
+Not checked: several displays, full screen apps in between, and apps other than TextEdit. Not reviewed yet. Not done: a way to
 install the helper, which has to be built by hand for now.
