@@ -708,5 +708,5 @@ After the fixes, with the iPad connected: `dev/desktop-test.sh` 31 of 31, now wi
 the helper (stopped at seven moments, two moves at once, ⌃⌥⌘ held down). Not tried on screen: moves of more than two
 desktops, and changing displays during a move.
 
-Not checked: full screen apps in between, and apps other than TextEdit. Not done: a way to
-install the helper, which has to be built by hand for now.
+Not checked: full screen apps in between, and apps other than TextEdit. The helper is
+published as [nijaba/space-mover](https://github.com/nijaba/space-mover), and has to be built from source.

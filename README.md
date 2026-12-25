@@ -117,7 +117,7 @@ A chain that reuses actions by name, one step per press:
 ### Moving to another desktop
 
 Experimental, and off until you add an action for it. macOS 27.3 no longer lets apps move windows
-between desktops (Spaces), so this needs a small helper program, `space-mover`, which has the Dock carry
+between desktops (Spaces), so this needs a small helper program, [`space-mover`](https://github.com/nijaba/space-mover#install), which has the Dock carry
 the window along while it switches desktop. windOh looks for it at `~/.local/bin/space-mover`; set
 `desktopHelper` in `options` if it is somewhere else.
 
