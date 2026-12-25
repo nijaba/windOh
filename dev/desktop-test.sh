@@ -7,7 +7,7 @@ HERE="${0:A:h}"; REPO="${HERE:h}"; HELPER="${1:A}"
 D=~/Library/Caches/windOh-desktops; ME="windOh-${REPO:t}"; DOM=net.tenshu.Hammerspoon-2
 [ -x "$HELPER" ] || { echo "usage: $0 <path of space-mover>"; exit 2; }
 hspid() { pgrep -x "Hammerspoon 2"; }
-visible() { "$HELPER" list | sed -n 's/^\*.*desktop \([0-9]*\).*/\1/p'; }
+visible() { "$HELPER" list | grep 'display 1 ' | sed -n 's/^\*.*desktop \([0-9]*\).*/\1/p'; }
 mkdir -p $D/docs
 BEFORE=$(defaults read $DOM configLocation); INIT=$(md5 -q ~/.config/Hammerspoon2/init.js)
 echo "waiting for Hammerspoon 2 to quit"
@@ -32,7 +32,7 @@ cleanup() {
 trap cleanup EXIT; trap 'exit 130' HUP INT TERM
 rm -f $D/test.log $D/watch.log $D/state.json
 "$HERE/screen-lock.sh" take "$ME" 5 || exit 1; LOCKED=1
-[ "$(visible)" = 1 ] && [ "$("$HELPER" list | grep -c desktop)" = 3 ] || { echo "needs 3 desktops, with the first one showing"; exit 1; }
+[ "$(visible)" = 1 ] && [ "$("$HELPER" list | grep -c "display 1 .*desktop")" = 3 ] || { echo "needs 3 desktops on the first display, with the first one showing"; exit 1; }
 
 for f in moves stays; do echo "windOh test: this window $f" > $D/docs/$f.txt; chflags uchg $D/docs/$f.txt; done
 before=($(pgrep -x TextEdit)); W=()

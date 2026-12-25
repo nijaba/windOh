@@ -28,14 +28,17 @@ class DesktopMover {
       this.spoon.ui.alert('Moving to another desktop needs the space-mover helper: see the README');
       return Promise.resolve(false);
     }
+    // Keyboard mode takes ⌃← and ⌃→, which the helper presses.
+    const km = this.spoon.keyboardMode;
+    if (km && km.active) km.exit();
     const args = ['move', String(id), A.desktopTarget(action)];
     if (action.follow === false) args.push('--stay');
     let problem = '';
     const p = new Promise(resolve => {
-      const done = (code) => {
+      const done = (code, reason, launchError) => {
         this.task = null;
         this.pending = null;
-        if (code !== 0 && !this.stopping) this.spoon.ui.alert(problem.trim().split('\n').pop() || 'The window could not be moved');
+        if (code !== 0 && !this.stopping) this.spoon.ui.alert(problem.trim().split('\n').pop() || (launchError ? 'space-mover could not start: ' + launchError : '') || 'The window could not be moved');
         this.stopping = false;
         resolve(code === 0);
       };

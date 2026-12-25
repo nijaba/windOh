@@ -119,3 +119,60 @@ test('an app rule waits for a move already under way', async () => {
   runs[0].end(0); await tick();
   assert.equal(frames.get(7).x, 0);
 });
+
+test('without the helper, later steps are dropped too', () => {
+  const acts = setup([LEFT, { name: 'Both', type: 'chain', mode: 'together', steps: [{ type: 'desktop' }, { ref: 'Left' }] }]);
+  helperThere = false;
+  assert.equal(acts.run('Both'), false);
+  assert.equal(frames.get(7).x, 100);
+});
+
+test('it ends keyboard mode, which would take the helper\'s ⌃←/⌃→', () => {
+  const acts = setup([{ name: 'Next', type: 'desktop' }]);
+  let exits = 0;
+  acts.spoon.keyboardMode = { active: true, exit() { exits++; this.active = false; } };
+  acts.run('Next');
+  assert.equal(exits, 1);
+  assert.ok(runs[0].started);
+});
+
+test('keyboard mode does not start while a window is on its way', () => {
+  const { KeyboardMode } = require('../windOh.spoon2/hs/keyboard.js');
+  const acts = setup([{ name: 'Next', type: 'desktop' }]);
+  acts.spoon.actions = acts;
+  const km = new KeyboardMode(acts.spoon);
+  acts.run('Next');
+  assert.equal(km.enter(), false);
+  assert.equal(km.active, false);
+});
+
+test('layouts and undo wait until the window has arrived', async () => {
+  const { Engine } = require('../windOh.spoon2/hs/engine.js');
+  const said = [];
+  const engine = new Engine({ config: { options: { undoDepth: 10 }, layouts: [] }, state: { last: {} } }, { alert: t => said.push(t) });
+  const acts = setup([{ name: 'Next', type: 'desktop' }, { name: 'Work', type: 'layout', layout: 'Work' }]);
+  const spoon = Object.assign(acts.spoon, { engine });
+  const real = new Actions(spoon);
+  real.run('Next');
+  assert.equal(real.run('Work'), false);
+  assert.equal(engine.apply({ name: 'Work', windows: [] }), null);
+  assert.equal(engine.undoLast(), false);
+  assert.deepEqual(said, ['A window is still moving to another desktop', 'A window is still moving to another desktop']);
+  runs[0].end(0); await tick();
+  engine.undoLast();
+  assert.equal(said.pop(), 'Nothing to undo');
+});
+
+test('a helper that cannot start says why', async () => {
+  const acts = setup([{ name: 'Next', type: 'desktop' }]);
+  acts.run('Next');
+  runs[0].end(-1, 'launchFailed', 'permission denied'); await tick();
+  assert.match(alerts[0], /could not start: permission denied/);
+});
+
+test('steps of a chain written inside a chain are checked', () => {
+  const p = steps => A.actionsProblem([{ name: 'C', type: 'chain', steps: [{ type: 'chain', steps }] }]);
+  assert.match(p([{ type: 'desktop', to: 0 }]), /desktop number/);
+  assert.match(p(undefined), /"steps" list/);
+  assert.equal(p([{ type: 'desktop', to: 2 }]), null);
+});

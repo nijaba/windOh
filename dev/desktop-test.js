@@ -46,6 +46,15 @@
     check('Chain: left half after arriving', [near(f.x, s.x), near(f.w, s.w / 2)], [true, true]) || say('  frame ' + JSON.stringify(f));
     await home();
 
+    say('> from keyboard mode');
+    hs.window.forID(T.win).focus(); await sleep(0.4);
+    check('Keyboard mode starts', [W.keyboardMode.enter(), W.keyboardMode.active], [true, true]); await sleep(0.4);
+    W.actions.run('To Next', T.win);
+    check('Keyboard mode ended, and cannot start now', [W.keyboardMode.active, W.keyboardMode.enter()], [false, false]);
+    check('Undo waits', W.engine.undoLast(), false);
+    await W.actions.desktops.pending; await sleep(0.8); await at('From keyboard mode', 2, 2);
+    await home();
+
     say('> two presses at once');
     hs.window.forID(T.win).focus(); await sleep(0.4);
     W.handleURL({ action: 'run', name: 'To Next' });

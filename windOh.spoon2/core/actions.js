@@ -289,16 +289,31 @@ function actionsProblem(actions) {
     if (a.hotkey != null && !(Array.isArray(a.hotkey) && Array.isArray(a.hotkey[0]) && a.hotkey.length === 2)) return 'action "' + where + '": "hotkey" must look like [["ctrl","alt","cmd"], "k"]';
     const np = numbersProblem(a);
     if (np) return 'action "' + where + '": ' + np;
-    if (a.type === 'chain') for (const s of a.steps) {
-      if (!s || typeof s !== 'object') return 'chain "' + where + '" has an empty step';
-      if (s.ref && !findAction(actions, s.ref)) return 'chain "' + where + '" uses a missing action "' + s.ref + '"';
-      if (!s.ref && !TYPES.includes(s.type)) return 'chain "' + where + '": unknown step type "' + s.type + '"';
-      const sp = !s.ref && numbersProblem(s);
-      if (sp) return 'chain "' + where + '", step "' + (s.name || s.type) + '": ' + sp;
-    }
+    const sp = a.type === 'chain' && stepsProblem(a.steps, where, actions);
+    if (sp) return sp;
   }
   const cycle = findCycle(actions);
   if (cycle) return 'chain "' + cycle + '" contains itself';
+  return null;
+}
+
+// The steps of a chain, and of chains written inside it.
+function stepsProblem(steps, where, actions) {
+  for (const s of steps) {
+    if (!s || typeof s !== 'object') return 'chain "' + where + '" has an empty step';
+    if (s.ref) {
+      if (!findAction(actions, s.ref)) return 'chain "' + where + '" uses a missing action "' + s.ref + '"';
+      continue;
+    }
+    if (!TYPES.includes(s.type)) return 'chain "' + where + '": unknown step type "' + s.type + '"';
+    const np = numbersProblem(s);
+    if (np) return 'chain "' + where + '", step "' + (s.name || s.type) + '": ' + np;
+    if (s.type === 'chain') {
+      if (!Array.isArray(s.steps)) return 'chain "' + where + '": a chain inside it needs a "steps" list';
+      const inner = stepsProblem(s.steps, where, actions);
+      if (inner) return inner;
+    }
+  }
   return null;
 }
 

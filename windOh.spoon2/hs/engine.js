@@ -26,6 +26,7 @@ class Engine {
     this.snapshotTimer = null;
     this.stopped = false;
     this.applySeq = 0;            // a new apply cancels the launch polling of an older one
+    this.moving = () => null;     // set by Actions: a promise while a window is on its way to another desktop
     this.busyUntil = 0;           // app rules wait while a layout places windows
   }
 
@@ -64,7 +65,7 @@ class Engine {
   // Apply a layout (object or name). opts: {label, notify, onlyMoved, raise, focus (see sys.applyMoves)}
   // Returns {moved, undoId} or null.
   apply(layoutOrName, opts) {
-    if (this.stopped) return null;
+    if (this.stopped || this.inTransit()) return null;
     const o = opts || {};
     const layout = typeof layoutOrName === 'string' ? C.findLayout(this.store.config, layoutOrName) : layoutOrName;
     if (!layout) { this.ui.alert('No layout called "' + layoutOrName + '"'); return null; }
@@ -100,6 +101,7 @@ class Engine {
     const placed = new Set();
     const tick = () => {
       if (this.stopped || seq !== this.applySeq) return;
+      if (this.moving()) { this.after(0.5, tick); return; }
       const wins = sys.windows();
       const plan = L.planLayout(layout, wins, sys.screens(), sys.mainUuid());
       const moves = plan.moves.filter(m => {
@@ -113,6 +115,13 @@ class Engine {
       if (placed.size < wanted && this.now() < deadline) this.after(0.5, tick);
     };
     this.after(1, tick);
+  }
+
+  // Arranging windows while the Dock carries one would interfere: say so instead.
+  inTransit() {
+    if (!this.moving()) return false;
+    this.ui.alert('A window is still moving to another desktop');
+    return true;
   }
 
   busy() { return this.now() < this.busyUntil; }
@@ -139,7 +148,7 @@ class Engine {
 
   // Undo the newest arrangement, or a given one (from a notification's Undo button).
   undoLast(id) {
-    if (this.stopped) return false;
+    if (this.stopped || this.inTransit()) return false;
     let e;
     if (id != null) {
       const i = this.undo.entries.findIndex(x => x.id === id);
@@ -241,6 +250,7 @@ class Engine {
   settled(why) {
     // Displays can come and go while the Mac sleeps or is locked: wait for wake/unlock.
     if (this.stopped || this.asleep) return;
+    if (this.moving()) { this.after(1, () => this.settled(why)); return; }
     const key = this.currentKey();
     const wake = this.wakePending; this.wakePending = false;
     const changed = key !== this.handledKey || (wake && key !== this.knownKey);
