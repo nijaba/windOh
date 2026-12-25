@@ -44,6 +44,7 @@ class KeyboardMode {
   enter() {
     this.exit();
     if (this.spoon.actions.stopped) return false;
+    if (this.spoon.actions.desktops && this.spoon.actions.desktops.pending) return false;   // it would take the helper's keys
     const id = sys.focusedId();
     const frame = id != null && sys.frameOf(id);
     if (!frame) { this.spoon.ui.alert('No window to act on'); return false; }

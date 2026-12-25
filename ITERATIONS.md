@@ -676,3 +676,37 @@ unchanged.
 - New: `dev/vm-suite.sh` runs all this on any versions of Hammerspoon 2.
 
 Not checked: anything on the owner's own screen.
+
+## Moving windows to another desktop (2026-12-25, branch `desktop-moves`)
+
+macOS 27.3 refuses Hammerspoon's request to move a window to another Space, and Hammerspoon 2 dropped the call.
+New action type `desktop` (next, previous or a number; follow the window or stay). It runs a separate helper,
+`space-mover`, which has the Dock carry the window along. Not in the starter actions.
+
+- 377 unit tests, 15 of them new.
+- `dev/desktop-test.sh`: 26 of 26 on the owner's screen (one display, three desktops, TextEdit windows): both
+  directions, by number, send and stay, no desktop on that side, a chain that snaps after arriving, two presses
+  at once, and an emergency stop during a move. It starts Hammerspoon 2 with a configuration of its own, for one
+  launch, so the owner's `init.js` is not swapped.
+- With Hammerspoon's Console open on another desktop, macOS jumps back for a moment after a window lands on an
+  empty desktop (9 of 9), and the helper corrects it. With no Hammerspoon window open: 0 of 4.
+- "Send and stay" took 3.2 seconds to be back from desktop 3. The helper now goes back before it watches for the
+  jump: about 2 seconds from desktop 3 and 1 from desktop 2, which is macOS's own switching time. Checked with
+  the helper alone (18 of 18 moves, Console open and closed), then through windOh: 26 of 26 again.
+- With an iPad as second screen: macOS switches desktops on the screen the pointer is on, so moves failed while it
+  was on the other one (3 of 3). The helper now puts the pointer on the window's screen for the move, and back
+  afterwards. 23 of 23 checks with the helper alone; windOh's code didn't change.
+- Between two desktops of the iPad: 28 of 28, also with the helper alone. Desktop numbers never move a window to
+  the other screen.
+
+**Review (Sonnet), of windOh's part and the helper:** 12 findings, all fixed. The important ones: keyboard mode took
+the ⌃←/⌃→ the helper presses, so a move now ends it; stopping the helper at a bad moment could leave the Dock's drag
+open; and its time limit was too short for long moves. Also: layouts, undo and hover leave windows alone during a
+move, later chain steps are dropped when the helper is missing, and chains inside chains are checked.
+
+After the fixes, with the iPad connected: `dev/desktop-test.sh` 31 of 31, now with keyboard mode, and 26 of 26 for
+the helper (stopped at seven moments, two moves at once, ⌃⌥⌘ held down). Not tried on screen: moves of more than two
+desktops, and changing displays during a move.
+
+Not checked: full screen apps in between, and apps other than TextEdit. The helper is
+published as [nijaba/space-mover](https://github.com/nijaba/space-mover), and has to be built from source.

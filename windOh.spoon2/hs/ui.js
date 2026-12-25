@@ -27,6 +27,7 @@ function describeAction(a) {
     case 'folder': return 'Chained folder';
     case 'center': return a.mode === 'macos' ? 'Center (macOS)' : 'Center';
     case 'display': return 'Move to another display';
+    case 'desktop': return a.to === 'previous' ? 'Move to the previous desktop' : typeof a.to === 'number' ? 'Move to desktop ' + a.to : 'Move to the next desktop';
     case 'layout': return 'Layout ' + a.layout;
     default: return a.type.charAt(0).toUpperCase() + a.type.slice(1);
   }

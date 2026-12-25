@@ -4,6 +4,7 @@
 const A = require('../core/actions.js');
 const G = require('../core/geometry.js');
 const sys = require('./system.js');
+const { DesktopMover } = require('./desktop.js');
 
 const GEOMETRIC = new Set(['grid', 'move', 'edge', 'center', 'resize', 'grow', 'shrink', 'display']);
 
@@ -13,6 +14,8 @@ class Actions {
     this.cursor = new A.ChainCursor();
     this.hotkeys = [];
     this.filter = null;
+    this.desktops = new DesktopMover(spoon);
+    if (this.engine) this.engine.moving = () => this.desktops.pending;
     this.stopped = false;
     this.handled = new Set();       // windows a rule already ran on
   }
@@ -28,12 +31,20 @@ class Actions {
     if (this.stopped) return false;
     const a = typeof actionOrName === 'string' ? this.find(actionOrName) : actionOrName;
     if (!a) { this.spoon.ui.alert('No action called "' + actionOrName + '"'); return false; }
+    if (this.desktops.pending) return false;      // a window is on its way to another desktop
     if (a.type === 'layout') return !!this.engine.apply(a.layout);
     if (a.type === 'folder' && !a.chain) { this.spoon.ui.showPicker({ folder: a }); return true; }
     const id = winId != null ? winId : sys.focusedId();
     if (id == null) { this.spoon.ui.alert('No window to act on'); return false; }
     if (a.type === 'chain' || a.type === 'folder') return this.runChain(a, id, 0);
     return this.runSteps([a], id, a.name);
+  }
+
+  // For app rules: waits for a move to another desktop instead of being ignored.
+  runWhenFree(action, id) {
+    if (this.stopped) return;
+    if (this.desktops.pending) this.desktops.pending.then(() => this.runWhenFree(action, id));
+    else this.run(action, id);
   }
 
   runChain(chain, id, depth) {
@@ -51,6 +62,11 @@ class Actions {
   // Geometric steps are worked out one after another from the window's frame and applied once,
   // so a "together" chain doesn't flicker. Other steps apply what's pending first.
   runSteps(steps, id, label, depth) {
+    // Steps after a move to another desktop wait for it, and are dropped if it fails.
+    if (this.desktops.pending) {
+      this.desktops.pending.then(ok => { if (ok && !this.stopped) this.runSteps(steps, id, label, depth); });
+      return true;
+    }
     const win = hs.window.forID(id);
     if (!win) return false;
     const start = sys.frameOf(id);
@@ -59,7 +75,7 @@ class Actions {
       if (!frame || G.nearlyEqual(frame, sys.frameOf(id) || frame, 1)) return;
       this.move(id, frame, label);
     };
-    for (const step of steps) {
+    for (const [i, step] of steps.entries()) {
       if (GEOMETRIC.has(step.type)) {
         if (!frame) continue;                     // full screen: nothing to place
         const screens = sys.screens();
@@ -72,9 +88,13 @@ class Actions {
         flush(); this.revert(id); frame = sys.frameOf(id);
       } else if (step.type === 'fullscreen') {
         flush(); try { win.toggleFullscreen(); } catch (e) {} frame = null;
+      } else if (step.type === 'desktop') {
+        flush(); this.desktops.move(id, step); frame = null;
+        if (!this.desktops.pending) return false;   // it couldn't start: drop the later steps
       } else if (step.type === 'layout') {
         flush(); this.engine.apply(step.layout, { focus: false }); frame = sys.frameOf(id);
       }
+      if (this.desktops.pending) return i + 1 < steps.length ? this.runSteps(steps.slice(i + 1), id, label, depth) : true;
     }
     if (frame) flush();
     return true;
@@ -109,6 +129,7 @@ class Actions {
 
   stop() {
     this.stopped = true;
+    this.desktops.stop();
     this.unbindHotkeys();
     if (this.filter) { try { this.filter.off('windowCreated', this.onCreated); this.filter.pause(); } catch (e) {} this.filter = null; }
   }
@@ -145,7 +166,7 @@ class Actions {
       this.handled.add(info.id);
       if (this.handled.size > 500) this.handled.delete(this.handled.values().next().value);
       // New windows often resize themselves right after appearing: act a moment later.
-      this.engine.after(rule.delay != null ? rule.delay : 0.3, () => this.run(rule.action, info.id));
+      this.engine.after(rule.delay != null ? rule.delay : 0.3, () => this.runWhenFree(rule.action, info.id));
     };
     try {
       this.filter = hs.windowfilter.create({ default: { visible: true } });

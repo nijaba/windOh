@@ -14,6 +14,8 @@
 //                                                 change, half on each side), staying on screen
 //   shrink   {edge, amount, unit}                shrink from an edge (or "all")
 //   display  {direction, proportional, loop}     to another display; direction: next|previous|east|west|north|south
+//   desktop  {to, follow}                      to another desktop (Space) of the same display;
+//                                                 to: next|previous|desktop number; needs a helper (README)
 //   fullscreen {}                                toggle full screen
 //   revert   {}                                  back to the frame from before windOh first moved it
 //   layout   {layout}                            apply a saved layout
@@ -269,7 +271,7 @@ module.exports = { ANCHORS, frameFor, targetScreen, flatten, findAction, isHidde
 
 // ---- checks for the settings file ----------------------------------------------------------
 
-const TYPES = ['grid', 'move', 'edge', 'center', 'resize', 'grow', 'shrink', 'display', 'fullscreen', 'revert', 'layout', 'chain', 'folder'];
+const TYPES = ['grid', 'move', 'edge', 'center', 'resize', 'grow', 'shrink', 'display', 'desktop', 'fullscreen', 'revert', 'layout', 'chain', 'folder'];
 
 // Returns an error message or null. Names must be unique across all folders.
 function actionsProblem(actions) {
@@ -287,26 +289,51 @@ function actionsProblem(actions) {
     if (a.hotkey != null && !(Array.isArray(a.hotkey) && Array.isArray(a.hotkey[0]) && a.hotkey.length === 2)) return 'action "' + where + '": "hotkey" must look like [["ctrl","alt","cmd"], "k"]';
     const np = numbersProblem(a);
     if (np) return 'action "' + where + '": ' + np;
-    if (a.type === 'chain') for (const s of a.steps) {
-      if (!s || typeof s !== 'object') return 'chain "' + where + '" has an empty step';
-      if (s.ref && !findAction(actions, s.ref)) return 'chain "' + where + '" uses a missing action "' + s.ref + '"';
-      if (!s.ref && !TYPES.includes(s.type)) return 'chain "' + where + '": unknown step type "' + s.type + '"';
-      const sp = !s.ref && numbersProblem(s);
-      if (sp) return 'chain "' + where + '", step "' + (s.name || s.type) + '": ' + sp;
-    }
+    const sp = a.type === 'chain' && stepsProblem(a.steps, where, actions);
+    if (sp) return sp;
   }
   const cycle = findCycle(actions);
   if (cycle) return 'chain "' + cycle + '" contains itself';
   return null;
 }
 
+// The steps of a chain, and of chains written inside it.
+function stepsProblem(steps, where, actions) {
+  for (const s of steps) {
+    if (!s || typeof s !== 'object') return 'chain "' + where + '" has an empty step';
+    if (s.ref) {
+      if (!findAction(actions, s.ref)) return 'chain "' + where + '" uses a missing action "' + s.ref + '"';
+      continue;
+    }
+    if (!TYPES.includes(s.type)) return 'chain "' + where + '": unknown step type "' + s.type + '"';
+    const np = numbersProblem(s);
+    if (np) return 'chain "' + where + '", step "' + (s.name || s.type) + '": ' + np;
+    if (s.type === 'chain') {
+      if (!Array.isArray(s.steps)) return 'chain "' + where + '": a chain inside it needs a "steps" list';
+      const inner = stepsProblem(s.steps, where, actions);
+      if (inner) return inner;
+    }
+  }
+  return null;
+}
+
 const NUMBER_FIELDS = { grid: ['cols', 'rows', 'x', 'y', 'w', 'h'], move: ['dx', 'dy'], resize: ['w', 'h'], grow: ['amount'], shrink: ['amount'] };
+
+// Where a desktop action goes, as the helper wants it: "right", "left" or a number. null if it can't be.
+function desktopTarget(a) {
+  const to = a.to === undefined ? 'next' : a.to;
+  if (to === 'next') return 'right';
+  if (to === 'previous') return 'left';
+  return Number.isInteger(to) && to >= 1 ? String(to) : null;
+}
 
 function numbersProblem(a) {
   for (const k of NUMBER_FIELDS[a.type] || []) {
     if (a[k] !== undefined && !(typeof a[k] === 'number' && Number.isFinite(a[k]))) return '"' + k + '" must be a number';
     if (a[k] !== undefined && a[k] < 0 && a.type !== 'move') return '"' + k + '" can\'t be negative';
   }
+  if (a.type === 'desktop' && desktopTarget(a) === null) return '"to" must be "next", "previous" or a desktop number from 1';
+  if (a.type === 'desktop' && a.follow !== undefined && typeof a.follow !== 'boolean') return '"follow" must be true or false';
   if (a.type === 'grid' && (a.x >= a.cols || a.y >= a.rows)) return 'x and y must be inside the grid';
   return null;
 }
@@ -356,4 +383,4 @@ function rulesProblem(rules, actions) {
   return null;
 }
 
-Object.assign(module.exports, { TYPES, actionsProblem, ruleFor, rulesProblem });
+Object.assign(module.exports, { TYPES, desktopTarget, actionsProblem, ruleFor, rulesProblem });

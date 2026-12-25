@@ -70,7 +70,7 @@ class Hover {
   // Something else of windOh's has the keyboard or the screen: no hover then.
   blocked() {
     const sp = this.spoon;
-    return sp.actions.stopped || sp.engine.busy() || (sp.keyboardMode && sp.keyboardMode.active) || (sp.palette && sp.palette.isOpen);
+    return sp.actions.stopped || sp.engine.busy() || !!(sp.engine.moving && sp.engine.moving()) || (sp.keyboardMode && sp.keyboardMode.active) || (sp.palette && sp.palette.isOpen);
   }
 
   onFlags(flags) {
