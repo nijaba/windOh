@@ -706,13 +706,14 @@ test('ClaudeTint: a folder typed with ~ or $HOME matches the whole path', () => 
 });
 
 function claudes(list) {
-  const drawn = [], on = {};
+  const drawn = [], on = {}, front = [], alerts = [], opens = [];
   global.hs = {
+    ui: { alert: t => ({ duration: () => ({ show() { alerts.push(t); } }) }) },
     appinfo: { pid: 1 },
-    application: { runningApplications: () => list.map(c => ({ pid: c.pid, bundleID: 'com.anthropic.claudefordesktop' })), on() {}, off() {} },
-    task: { runAsync: async (path, args) => ({ stdout: list.find(c => c.pid === Number(args[2])).command }) },
+    application: { runningApplications: () => list.map(c => ({ pid: c.pid, bundleID: 'com.anthropic.claudefordesktop', activate() { front.push(c.pid); } })), on() {}, off() {} },
+    task: { runAsync: async (path, args) => { if (path === '/usr/bin/open') { opens.push(args.join(' ')); return {}; } return { stdout: list.find(c => c.pid === Number(args[2])).command }; } },
     timer: { doAfter: (s, fn) => { const t = setTimeout(fn, 0); return { stop() { clearTimeout(t); } }; } },
-    window: { orderedWindows: () => list.flatMap(c => c.windows.map(w => Object.assign({ pid: c.pid, isStandard: true }, w))) },
+    window: { allWindows: () => hs.window.orderedWindows(), orderedWindows: () => list.flatMap(c => c.windows.map(w => Object.assign({ pid: c.pid, isStandard: true }, w))) },
     windowfilter: { create: () => { const f = { setOverrideRule: () => f, on(e, fn) { on[e] = fn; }, off(e) { delete on[e]; } }; return f; } },
     canvas: { create: f => {
       const c = { frame: f, els: null, destroy() { drawn.splice(drawn.indexOf(c), 1); } };
@@ -723,7 +724,7 @@ function claudes(list) {
   };
   const file = require.resolve('../windOh.spoon2/bundled/ClaudeTint.js');
   delete require.cache[file];
-  return { tint: require(file), drawn, on, settle: () => new Promise(r => setTimeout(r, 20)) };
+  return { tint: require(file), drawn, on, front, alerts, opens, settle: () => new Promise(r => setTimeout(r, 20)) };
 }
 const at = (id, x) => ({ id, frame: { x, y: 0, w: 100, h: 100 } });
 
@@ -746,4 +747,51 @@ test('ClaudeTint: marks only the second Claude, and only windows nothing covers'
   assert.deepEqual(w.drawn.map(c => c.frame.x), [300], 'the settings window covers 2; a canvas covers nothing');
   w.tint.stop(); await w.settle();
   assert.deepEqual([w.drawn, w.on], [[], {}]);
+});
+
+test('ClaudeTint: goes to either Claude, and opens one that is not running or has no window', async () => {
+  const small = at(4, 0); small.isMinimized = true; small.focus = () => { small.focused = true; };
+  const list = [{ pid: 11, command: '/Applications/Claude --user-data-dir=/x/work-data', windows: [small] }, { pid: 10, command: '/Applications/Claude', windows: [at(1, 0)] }];
+  const w = claudes(list);
+  // The list's own windows, so that a change to one stays.
+  hs.window.allWindows = () => list.flatMap(c => c.windows.map(v => Object.assign(v, { pid: c.pid, isStandard: true })));
+  w.tint.match = 'work-data';
+  await w.tint.focusMain(); await w.tint.focusSecond();
+  assert.deepEqual([w.front, w.opens, w.alerts, small.isMinimized, small.focused], [[10, 11], [], [], false, true]);
+  list[1].windows = [];
+  await w.tint.focusMain(); await w.tint.focusMain();
+  assert.deepEqual(w.opens.splice(0), ['-n -b com.anthropic.claudefordesktop'], 'no window: opened, once');
+  list.length = 0;
+  await w.tint.focusSecond();
+  assert.match(w.alerts.splice(0).join(), /^The second Claude is not running\. To open it/);
+  w.tint.opener = 'Claude Work'; await w.tint.focusSecond();
+  assert.deepEqual([w.opens, w.alerts], [['-a Claude Work'], []]);
+});
+
+test('Extras: the other shortcuts of an extra call their function, also while its marks are hidden', () => {
+  const file = require.resolve('../windOh.spoon2/bundled/ClaudeTint.js');
+  const log = [];
+  const mine = {}; for (const k of ['start', 'stop', 'refresh', 'focusMain', 'focusSecond']) mine[k] = () => log.push(k);
+  require.cache[file] = { id: file, filename: file, loaded: true, exports: mine };
+  try {
+    const w = world({ ClaudeTint: { enabled: true, match: 'work-data', secondKey: [HYPER, '9'] } });
+    w.ex.start();
+    const press = k => w.bound.find(b => b.key === k).fn();
+    press('t'); press('1'); press('9');
+    assert.deepEqual(log.splice(0), ['start', 'stop', 'focusMain', 'focusSecond']);
+    assert.equal(mine.mainKey, undefined);
+    w.config.extras.ClaudeTint.mainKey = null; w.ex.sync();
+    assert.deepEqual(w.bound.map(b => b.key), ['t', '9']);
+    w.config.extras.ClaudeTint.secondKey = [HYPER, 'l']; w.ex.sync();
+    assert.ok(w.ex.status.ClaudeTint.rows.secondKey, 'used by windOh itself');
+    delete w.config.extras.ClaudeTint.match; delete w.config.extras.ClaudeTint.secondKey; w.ex.sync(); w.take(); log.length = 0;
+    press('2');
+    assert.deepEqual([log, w.take().length], [[], 1], 'without the folder it asks for it');
+  } finally { delete require.cache[file]; }
+});
+
+test('comboUsers: a shortcut that is an option counts, by its key', () => {
+  const config = C.defaultConfig(); config.extras.ClaudeTint = { enabled: true };
+  assert.deepEqual(users(config, [HYPER, '2']), [{ kind: 'extra', name: 'ClaudeTint', label: 'Go to the second Claude', row: 'secondKey' }]);
+  assert.equal(parse({ ClaudeTint: { mainKey: ['x'] } }).ok, false);
 });

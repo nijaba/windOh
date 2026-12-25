@@ -8,6 +8,9 @@ const obj = {
     match: "",
     bundleID: "com.anthropic.claudefordesktop",
 
+    /** Name of the app that starts the second Claude, "" for none. */
+    opener: "",
+
     /** Text of the label at the top of the window, "" for none. */
     label: "",
     /** {red, green, blue}, each from 0 to 1. */
@@ -19,7 +22,7 @@ const obj = {
     /** Strength of the colour over the whole window, from 0 (none) to 1. */
     tint: 0.05,
 
-    start, stop, refresh,
+    start, stop, refresh, focusMain, focusSecond,
 }
 
 const EVENTS = [
@@ -31,6 +34,7 @@ const EVENTS = [
 let filter = null
 let pending = null
 let scans = 0
+const opened = {}          // "main" or "second" -> when it was last opened from here
 let kinds = new Map()      // Claude's process id -> "second" or "main"
 const marks = new Map()    // window id -> { canvas, drawn }
 
@@ -165,5 +169,42 @@ function stop() {
 }
 
 function refresh() { scan(); return obj }
+
+// Brings one of the two forward, also while the marks are hidden. One that isn't running, or has no window, is
+// opened: Claude then brings a copy that runs forward by itself.
+async function focus(kind) {
+    const name = kind === "main" ? "The main Claude" : obj.label ? `Claude "${obj.label}"` : "The second Claude"
+    let running = false
+    try {
+        for (const app of claudes()) {
+            if (await kindOf(app.pid) !== kind) continue
+            running = true
+            const windows = hs.window.allWindows().filter(w => w.pid === app.pid && w.isStandard)
+            if (windows.length && windows.every(w => w.isMinimized)) {
+                windows[0].isMinimized = false
+                await new Promise(done => hs.timer.doAfter(0.5, done))    // on its way out of the Dock it can't be active
+                windows[0].focus()
+            }
+            app.activate(true)
+            if (windows.length) return
+        }
+        // -n: without it, macOS would bring the other copy forward instead
+        const args = kind === "main" ? ["-n", "-b", obj.bundleID] : obj.opener ? ["-a", obj.opener] : null
+        if (!args) {
+            if (!running) say(name + " is not running. To open it from here, name the app that starts it in windOh Settings, Extras")
+            return
+        }
+        if (Date.now() - (opened[kind] || 0) < 10000) return    // still starting
+        opened[kind] = Date.now()
+        await hs.task.runAsync("/usr/bin/open", args)
+    } catch (e) {
+        delete opened[kind]
+        console.log("[windOh] ClaudeTint: " + e.message)
+        say(name + " could not be opened")
+    }
+}
+function say(text) { hs.ui.alert(text).duration(3).show() }
+function focusMain() { return focus("main") }
+function focusSecond() { return focus("second") }
 
 module.exports = obj

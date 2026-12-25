@@ -850,3 +850,19 @@ with `~` or `$HOME` matched nothing.
 
 **Checked** in a temporary virtual machine on Hammerspoon 2.0.0-rc.5, with a second TextEdit standing in for the second
 Claude: only its window was marked, hiding and stopping removed the mark, and the settings window on top was left clear.
+
+## Iteration 27: Switching between two Claudes (v0.19.0, 2026-12-25)
+
+**Why:** the owner asked for shortcuts to switch between the two, and whether they open a Claude that isn't running.
+
+**What changed**
+- **Second Claude**: ⌃⌥⌘ 1 goes to the main Claude and ⌃⌥⌘ 2 to the second one, also while the marks are hidden. Both can
+  be changed or removed in the Extras tab.
+- One that isn't running, or has no window, is opened. The second is opened through an app that starts it, named in the
+  settings, as only that app knows its folder and other settings.
+- A minimized window comes back from the Dock.
+- An extra can now have several shortcuts. 3 new tests (427 pass).
+
+**Checked** in a temporary virtual machine on Hammerspoon 2.0.0-rc.5, with two copies of TextEdit standing in and the real
+keys: opening both, switching, and minimized windows. That found one problem, now fixed: a minimized window came back
+behind the other copy. Not checked: a Claude that runs without a window.

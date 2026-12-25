@@ -13,7 +13,7 @@ setups are welcome in the [issues](https://github.com/nijaba/windOh/issues).
 Install the Spoon once, from the Hammerspoon 2 Console:
 
 ```js
-hs.spoons.install('windOh', { source: 'nijaba/windOh', ref: 'v0.18.0' })
+hs.spoons.install('windOh', { source: 'nijaba/windOh', ref: 'v0.19.0' })
 ```
 
 Then load and start it in `~/.config/hammerspoon2/init.js`:
@@ -344,7 +344,7 @@ a red one that it needs attention.
 | Browser for links | [URLDispatcher](https://github.com/cmsj/Spoons2) | Opens each link in the browser and Chrome account you chose for its site or app | |
 | Status lights | [Statuslets](https://github.com/cmsj/Spoons2) | Shows small lights that say whether something works, such as your internet connection | |
 | Keep awake | [Caffeine](https://github.com/cmsj/Spoons2) | A cup in the menu bar that keeps the display awake | ⌃⌥⌘ N |
-| Second Claude | Part of windOh | Marks the windows of a second Claude app with a colored border and a label | ⌃⌥⌘ T shows or hides them |
+| Second Claude | Part of windOh | Marks the windows of a second Claude app with a colored border and a label | ⌃⌥⌘ T shows or hides them; ⌃⌥⌘ 1 and 2 go to the main and the second Claude |
 
 The nine Spoons are by Chris Jones, under the MIT license.
 
@@ -380,10 +380,12 @@ open -n -a Claude --args --user-data-dir="$HOME/.claude-work"
 
 Put that folder, or a part of it that only it has, in the extra's settings, with a label. windOh reads it from the
 app's command line (`ps`) and draws over the window; nothing inside Claude is changed. A window that another one
-partly covers, or that is full screen, isn't marked.
+partly covers, or that is full screen, isn't marked. ⌃⌥⌘ 1 brings the main Claude to the front and ⌃⌥⌘ 2 the second one,
+also while the marks are hidden (`mainKey` and `secondKey` in the settings file). One that isn't running is opened. For the
+second, that needs the name of an app that starts it (`opener`), such as one made in Automator with the command above.
 
 ```json
-"ClaudeTint": { "enabled": true, "match": ".claude-work", "label": "Work", "color": "#009E94", "width": 5, "radius": 16, "tint": 0.05 }
+"ClaudeTint": { "enabled": true, "match": ".claude-work", "opener": "Claude Work", "label": "Work", "color": "#009E94", "width": 5, "radius": 16, "tint": 0.05 }
 ```
 
 With Hammerspoon 2.0.0-rc.1, a new window may get its `FocusBorder` border only once it is moved: a bug
