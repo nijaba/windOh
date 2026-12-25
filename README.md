@@ -13,7 +13,7 @@ setups are welcome in the [issues](https://github.com/nijaba/windOh/issues).
 Install the Spoon once, from the Hammerspoon 2 Console:
 
 ```js
-hs.spoons.install('windOh', { source: 'nijaba/windOh', ref: 'v0.17.0' })
+hs.spoons.install('windOh', { source: 'nijaba/windOh', ref: 'v0.18.0' })
 ```
 
 Then load and start it in `~/.config/hammerspoon2/init.js`:
@@ -327,7 +327,7 @@ display back in, macOS brings them back.
 
 ## Extras
 
-windOh can install and run a few Spoons by other authors. They are all off until you turn one on
+windOh can install and run a few Spoons by other authors, and has one extra of its own. They are all off until you turn one on
 in the settings window's Extras tab. Pick one in the list to see its settings; a green dot means it is on,
 a red one that it needs attention.
 
@@ -344,10 +344,11 @@ a red one that it needs attention.
 | Browser for links | [URLDispatcher](https://github.com/cmsj/Spoons2) | Opens each link in the browser and Chrome account you chose for its site or app | |
 | Status lights | [Statuslets](https://github.com/cmsj/Spoons2) | Shows small lights that say whether something works, such as your internet connection | |
 | Keep awake | [Caffeine](https://github.com/cmsj/Spoons2) | A cup in the menu bar that keeps the display awake | ⌃⌥⌘ N |
+| Second Claude | Part of windOh | Marks the windows of a second Claude app with a colored border and a label | ⌃⌥⌘ T shows or hides them |
 
-All nine are by Chris Jones, under the MIT license.
+The nine Spoons are by Chris Jones, under the MIT license.
 
-- **None of their code is in windOh.** Turning one on downloads it from its author's repository
+- **None of the Spoons' code is in windOh.** Turning one on downloads it from its author's repository
   the first time, at one exact commit that was checked for windOh. A Spoon runs with all of
   Hammerspoon's permissions, so windOh doesn't update them by itself.
 - **Your own Spoons stay yours.** If your `init.js` already loads one of these, windOh leaves it
@@ -369,6 +370,21 @@ In the settings file, a missing option means the default, and `"hotkey": null` m
 
 `MouseCircle` also has `colors`, `dimAlpha`, `spotlightRadius` and `holdTime`. Its `colors` are the
 rings, in the order they close in; the last one stays around the pointer.
+
+**Second Claude** is for a second copy of the Claude app, signed in to another account and started with its own data
+folder:
+
+```bash
+open -n -a Claude --args --user-data-dir="$HOME/.claude-work"
+```
+
+Put that folder, or a part of it that only it has, in the extra's settings, with a label. windOh reads it from the
+app's command line (`ps`) and draws over the window; nothing inside Claude is changed. A window that another one
+partly covers, or that is full screen, isn't marked.
+
+```json
+"ClaudeTint": { "enabled": true, "match": ".claude-work", "label": "Work", "color": "#009E94", "width": 5, "radius": 16, "tint": 0.05 }
+```
 
 With Hammerspoon 2.0.0-rc.1, a new window may get its `FocusBorder` border only once it is moved: a bug
 in Hammerspoon's window filters, fixed in 2.0.0-rc.2.

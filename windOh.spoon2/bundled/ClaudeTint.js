@@ -1,0 +1,169 @@
+// bundled/ClaudeTint.js: marks the windows of a second Claude, started with its own --user-data-dir, with a
+// border, a light tint and a label, so it can't be mistaken for the main one. Nothing inside Claude is changed: it
+// is a click-through canvas over the window. hs/extras.js sets the values below and calls start, stop and refresh.
+'use strict';
+
+const obj = {
+    /** Text found only in the second Claude's --user-data-dir. Empty: nothing is marked. */
+    match: "",
+    bundleID: "com.anthropic.claudefordesktop",
+
+    /** Text of the label at the top of the window, "" for none. */
+    label: "",
+    /** {red, green, blue}, each from 0 to 1. */
+    color: { red: 0, green: 0.62, blue: 0.58 },
+    /** Border thickness in points, 0 for none. Drawn inside the window's edge. */
+    width: 5,
+    /** Corner radius of the window, in points. */
+    radius: 16,
+    /** Strength of the colour over the whole window, from 0 (none) to 1. */
+    tint: 0.05,
+
+    start, stop, refresh,
+}
+
+const EVENTS = [
+    "windowFocused", "windowUnfocused", "windowMoved",
+    "windowMinimized", "windowHidden", "windowDestroyed", "windowRejected",
+    "windowNotOnScreen", "windowOnScreen", "windowFullscreened", "windowUnfullscreened",
+]
+
+let filter = null
+let pending = null
+let scans = 0
+let kinds = new Map()      // Claude's process id -> "second" or "main"
+const marks = new Map()    // window id -> { canvas, drawn }
+
+const onWindow = () => schedule()
+const onApp = app => {
+    // At termination the bundle ID can already be gone, so look again then too
+    if (!app || !app.bundleID || app.bundleID === obj.bundleID) scan()
+}
+
+function claudes() {
+    return hs.application.runningApplications().filter(a => a.bundleID === obj.bundleID)
+}
+
+// Both copies have the same name and bundle ID: only their arguments differ
+async function kindOf(pid) {
+    try {
+        const r = await hs.task.runAsync("/bin/ps", ["-ww", "-p", String(pid), "-o", "command="])
+        return obj.match && r.stdout.includes("--user-data-dir") && r.stdout.includes(obj.match) ? "second" : "main"
+    } catch (e) {
+        return null    // it quit meanwhile
+    }
+}
+
+async function scan() {
+    const mine = ++scans
+    const found = new Map()
+    for (const pid of claudes().map(a => a.pid)) {
+        const kind = await kindOf(pid)
+        if (kind) found.set(pid, kind)
+    }
+    if (mine !== scans) return    // a later look has begun, perhaps with other settings
+    kinds = found
+    schedule()
+}
+
+// Many events arrive together, or in a stream while a window is dragged: draw once for each batch
+function schedule() {
+    if (!filter || pending) return
+    pending = hs.timer.doAfter(0.03, () => { pending = null; update() })
+}
+
+function overlap(a, b) {
+    return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
+}
+
+// The second Claude's windows that nothing covers: the canvas floats above every window, so it
+// would otherwise show through whatever is in front.
+function uncovered() {
+    const out = new Map()
+    const above = []
+    for (const w of hs.window.orderedWindows()) {
+        try {
+            // Not standard: the marks themselves. Hammerspoon's own real windows do count as covering.
+            if (!w.isStandard || w.isMinimized) continue
+            const r = w.frame
+            const f = { x: r.x, y: r.y, w: r.w, h: r.h }
+            if (kinds.get(w.pid) === "second" && !w.isFullscreen && !above.some(o => overlap(o, f))) out.set(w.id, f)
+            above.push(f)
+        } catch (e) { /* closed while we looked */ }
+    }
+    return out
+}
+
+function elements(f) {
+    const color = alpha => ({ ...obj.color, alpha })
+    const els = []
+    if (obj.tint > 0) {
+        els.push({ type: "rectangle", action: "fill", fillColor: color(obj.tint),
+            frame: { x: 0, y: 0, w: f.w, h: f.h }, roundedRectRadii: obj.radius })
+    }
+    if (obj.width > 0) {
+        const w = obj.width
+        els.push({ type: "rectangle", action: "stroke", strokeColor: color(1), strokeWidth: w,
+            frame: { x: w / 2, y: w / 2, w: f.w - w, h: f.h - w }, roundedRectRadii: Math.max(0, obj.radius - w / 2) })
+    }
+    if (obj.label) {
+        const w = Math.min(f.w, 28 + obj.label.length * 8)
+        const x = (f.w - w) / 2
+        els.push({ type: "rectangle", action: "fill", fillColor: color(1),
+            frame: { x, y: 0, w, h: 22 }, roundedRectRadii: 6 })
+        els.push({ type: "text", text: obj.label, textSize: 12, textWeight: "semibold", textAlignment: "center",
+            textColor: { red: 1, green: 1, blue: 1, alpha: 1 }, frame: { x, y: 3, w, h: 17 } })
+    }
+    return els
+}
+
+function update() {
+    if (!filter) return
+    const now = [...kinds.values()].includes("second") ? uncovered() : new Map()
+    for (const [id, mark] of marks) {
+        if (!now.has(id)) { mark.canvas.destroy(0); marks.delete(id) }
+    }
+    for (const [id, f] of now) {
+        const key = JSON.stringify([f, obj.color, obj.label, obj.width, obj.radius, obj.tint])
+        let mark = marks.get(id)
+        if (!mark) {
+            const canvas = hs.canvas.create(f)
+                .level("floating")
+                .behaviorList(["canJoinAllSpaces", "transient"])
+                .clickActivating(false)
+                .ignoreMouseEvents(true)
+            mark = { canvas, drawn: null }
+            marks.set(id, mark)
+        }
+        if (mark.drawn === key) continue
+        mark.canvas.setFrame(f).replaceElements(elements(f))
+        if (mark.drawn === null) mark.canvas.show(0)
+        mark.drawn = key
+    }
+}
+
+function start() {
+    if (filter) return obj
+    filter = hs.windowfilter.create().setOverrideRule({ visible: true, currentSpace: true })
+    for (const event of EVENTS) filter.on(event, onWindow)
+    hs.application.on("didLaunch", onApp)
+    hs.application.on("didTerminate", onApp)
+    scan()
+    return obj
+}
+
+function stop() {
+    if (!filter) return obj
+    for (const event of EVENTS) filter.off(event, onWindow)
+    hs.application.off("didLaunch", onApp)
+    hs.application.off("didTerminate", onApp)
+    filter = null
+    if (pending) { pending.stop(); pending = null }
+    for (const mark of marks.values()) mark.canvas.destroy(0)
+    marks.clear()
+    return obj
+}
+
+function refresh() { scan(); return obj }
+
+module.exports = obj

@@ -12,6 +12,7 @@ const parse = extras => C.parseConfig(JSON.stringify({ extras }));
 
 test('extras: every one is pinned to a full commit and is off by default', () => {
   for (const x of X.CATALOG) {
+    if (x.bundled) { assert.equal(x.source, undefined); assert.equal(X.isEnabled(C.defaultConfig(), x.name), false); continue; }
     assert.match(x.ref, /^[0-9a-f]{40}$/, x.name);
     assert.match(x.source, /^[\w-]+\/[\w-]+$/);
     assert.ok(x.author && x.title && x.about);
@@ -672,4 +673,77 @@ test('Extras: each has a short name and a group for the settings list', () => {
     assert.ok(X.GROUPS.includes(x.group), x.name);
   }
   for (const g of X.GROUPS) assert.ok(X.CATALOG.some(x => x.group === g), g);
+});
+
+// ---- ClaudeTint, windOh's own ------------------------------------------------------------------
+
+test('Extras: a bundled one is never downloaded, and a copy init.js loads is left alone', () => {
+  const file = require.resolve('../windOh.spoon2/bundled/ClaudeTint.js');
+  const log = [];
+  const mine = { start() { log.push('start'); }, stop() { log.push('stop'); }, refresh() { log.push('refresh'); } };
+  require.cache[file] = { id: file, filename: file, loaded: true, exports: mine };
+  try {
+    const w = world({ ClaudeTint: { enabled: true, match: 'work-data', color: '#FF0080' } });
+    w.ex.start();
+    assert.deepEqual([w.ex.status.ClaudeTint.state, w.take(), log.splice(0)], ['on', [], ['start']]);
+    assert.equal(mine.match, 'work-data');
+    assert.deepEqual(mine.color, { red: 1, green: 0, blue: 128 / 255 });
+    w.config.extras.ClaudeTint.width = 9;
+    w.ex.sync();
+    assert.deepEqual([mine.width, log.splice(0)], [9, ['refresh']]);
+    w.bound.find(b => b.key === 't').fn();
+    w.ex.stop();
+    assert.deepEqual(log.splice(0), ['stop']);
+    const v = world({ ClaudeTint: { enabled: true, match: 'work-data' } }, { users: ['ClaudeTint'] });
+    v.ex.start();
+    assert.deepEqual([v.ex.status.ClaudeTint.state, v.take(), v.bound, log], ['yours', [], [], []]);
+  } finally { delete require.cache[file]; }
+});
+
+test('ClaudeTint: a folder typed with ~ or $HOME matches the whole path', () => {
+  const m = match => X.spoonConfig('ClaudeTint', X.values({ extras: { ClaudeTint: { match } } }, X.find('ClaudeTint'))).match;
+  assert.deepEqual(['~/.work', '$HOME/.work', '${HOME}/.work', '/Users/x/.work', '.work', ''].map(m), ['/.work', '/.work', '/.work', '/Users/x/.work', '.work', '']);
+});
+
+function claudes(list) {
+  const drawn = [], on = {};
+  global.hs = {
+    appinfo: { pid: 1 },
+    application: { runningApplications: () => list.map(c => ({ pid: c.pid, bundleID: 'com.anthropic.claudefordesktop' })), on() {}, off() {} },
+    task: { runAsync: async (path, args) => ({ stdout: list.find(c => c.pid === Number(args[2])).command }) },
+    timer: { doAfter: (s, fn) => { const t = setTimeout(fn, 0); return { stop() { clearTimeout(t); } }; } },
+    window: { orderedWindows: () => list.flatMap(c => c.windows.map(w => Object.assign({ pid: c.pid, isStandard: true }, w))) },
+    windowfilter: { create: () => { const f = { setOverrideRule: () => f, on(e, fn) { on[e] = fn; }, off(e) { delete on[e]; } }; return f; } },
+    canvas: { create: f => {
+      const c = { frame: f, els: null, destroy() { drawn.splice(drawn.indexOf(c), 1); } };
+      for (const k of ['level', 'behaviorList', 'clickActivating', 'ignoreMouseEvents', 'show']) c[k] = () => c;
+      c.setFrame = r => { c.frame = r; return c; }; c.replaceElements = e => { c.els = e; return c; };
+      drawn.push(c); return c;
+    } },
+  };
+  const file = require.resolve('../windOh.spoon2/bundled/ClaudeTint.js');
+  delete require.cache[file];
+  return { tint: require(file), drawn, on, settle: () => new Promise(r => setTimeout(r, 20)) };
+}
+const at = (id, x) => ({ id, frame: { x, y: 0, w: 100, h: 100 } });
+
+test('ClaudeTint: marks only the second Claude, and only windows nothing covers', async () => {
+  const list = [
+    { pid: 10, command: '/Applications/Claude', windows: [at(1, 0)] },
+    { pid: 11, command: '/Applications/Claude --user-data-dir=/x/work-data', windows: [at(2, 50), at(3, 300)] },
+  ];
+  const w = claudes(list);
+  w.tint.start(); await w.settle();
+  assert.deepEqual(w.drawn, [], 'without its folder, nothing is marked');
+  w.tint.match = 'work-data'; w.tint.label = 'Work';
+  w.tint.refresh(); await w.settle();
+  assert.deepEqual(w.drawn.map(c => c.frame.x), [300], 'window 2 is partly covered');
+  assert.equal(w.drawn[0].els.find(e => e.type === 'text').text, 'Work');
+  list.reverse(); w.on.windowFocused(); await w.settle();
+  assert.deepEqual(w.drawn.map(c => c.frame.x).sort(), [300, 50]);
+  list.unshift({ pid: 1, command: 'Hammerspoon', windows: [Object.assign(at(8, 300), { isStandard: false }), at(9, 60)] });
+  w.on.windowFocused(); await w.settle();
+  assert.deepEqual(w.drawn.map(c => c.frame.x), [300], 'the settings window covers 2; a canvas covers nothing');
+  w.tint.stop(); await w.settle();
+  assert.deepEqual([w.drawn, w.on], [[], {}]);
 });

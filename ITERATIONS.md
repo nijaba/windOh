@@ -831,3 +831,22 @@ actions could leave a stray line.
 
 **Checked** in a temporary virtual machine on Hammerspoon 2.0.0-rc.5: the menu as drawn, a window action, undo, and setting a
 layout to be used automatically. The submenus were read from Hammerspoon, not looked at open.
+
+## Iteration 26: Telling two Claude windows apart (v0.18.0, 2026-12-25)
+
+**Why:** with a second copy of the Claude app, signed in to another account, the two look the same. The owner had a small
+Spoon that marks the second one, and wanted it in windOh.
+
+**What changed**
+- **Second Claude**, a new extra: the windows of a Claude app started with its own data folder get a colored border, a light
+  tint and a label. Folder, label, color, thickness, corners and tint are set in the Extras tab. ⌃⌥⌘ T shows or hides
+  the marks. Like every extra, it is off until turned on.
+- It is the first extra that is part of windOh: nothing is downloaded for it. A copy loaded by `init.js` is left alone.
+- A window that another one partly covers isn't marked, as the marks float above all windows.
+- 3 new tests (424 pass).
+
+**Sonnet's review (two small findings), both fixed:** the marks showed over windOh's own settings window, and a folder typed
+with `~` or `$HOME` matched nothing.
+
+**Checked** in a temporary virtual machine on Hammerspoon 2.0.0-rc.5, with a second TextEdit standing in for the second
+Claude: only its window was marked, hiding and stopping removed the mark, and the settings window on top was left clear.

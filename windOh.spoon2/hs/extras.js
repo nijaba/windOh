@@ -13,6 +13,8 @@ const INSTALL_QUIET = 30;   // seconds after an install in which its files don't
 
 // These outlive windOh being stopped and started again, as hs.spoons and downloads do.
 const ours = new Set();       // Spoons windOh loaded
+const bundled = {};          // name -> windOh's own, from bundled/
+const spoonOf = name => bundled[name] || hs.spoons[name];
 // While Hammerspoon is the default browser, a link it gets while nothing takes links would be lost. This opens it in the fallback browser. It stays after the emergency stop.
 let linksFor = null;          // the Extras whose settings say where
 const catchLink = (scheme, host, params, url) => linksFor.openLink(url);
@@ -75,14 +77,15 @@ class Extras {
     if (st.state === 'installing' || st.state === 'error') return;   // an error waits for off and on, or Try Again
     if (!ours.has(x.name)) {
       if (hs.spoons[x.name]) { this.status[x.name] = { state: 'yours' }; return; }
-      try { hs.spoons.load(x.name); } catch (e) {
+      if (x.bundled) bundled[x.name] = require('../bundled/' + x.name + '.js');
+      else try { hs.spoons.load(x.name); } catch (e) {
         if (e.code !== 'ENOTINSTALLED') throw e;
         this.install(x);
         return;
       }
       ours.add(x.name);
     }
-    const sp = hs.spoons[x.name];
+    const sp = spoonOf(x.name);
     const settings = X.spoonConfig(x.name, X.values(this.config, x));
     Object.assign(sp, settings);
     if (x.name === 'Seal') this.setUpSeal(sp);
@@ -192,7 +195,7 @@ class Extras {
   // MouseCircle has no start(): it only plays when asked.
   setRunning(name, on) {
     if (on === this.running.has(name)) return;
-    const sp = hs.spoons[name];
+    const sp = spoonOf(name);
     if (on) {
       if (typeof sp.start === 'function') sp.start();
       this.running.add(name);
@@ -224,7 +227,7 @@ class Extras {
     if (this.status[x.name].state !== 'on') return;
     const need = X.missing(this.config, x);
     // Without an address it can still end a session that is open.
-    const sp = hs.spoons[x.name];
+    const sp = spoonOf(x.name);
     if (need && !(typeof sp.isConnected === 'function' && sp.isConnected())) return this.spoon.ui.alert(x.title + ': fill in "' + need + '" in windOh Settings, Extras');
     if (x.hotkey.does !== 'hide') {
       if (x.name === 'Seal') {

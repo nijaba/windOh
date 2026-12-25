@@ -1,6 +1,7 @@
 // core/extras.js: optional Spoons by other authors that windOh can install and run ("Extras").
 // No Hammerspoon calls. windOh holds none of their code: each one is downloaded from its author's
-// repository, at the commit below, the first time it is turned on.
+// repository, at the commit below, the first time it is turned on. The one exception is marked "bundled": it is
+// windOh's own, in bundled/, and nothing is downloaded for it.
 //
 // In the settings file:
 //   "extras": { "FocusBorder": { "enabled": true, "width": 6, "hotkey": [["ctrl","alt","cmd"], "b"] } }
@@ -151,6 +152,20 @@ const CATALOG = [
     options: [],
     hotkey: { label: 'Keep awake or let sleep', def: [HYPER, 'n'], does: 'toggle' },
   }, CMSJ),
+  {
+    name: 'ClaudeTint', title: 'Second Claude', group: 'On screen', bundled: true,
+    about: 'If you run a second Claude app with its own data folder, its windows get a colored border and a label, so you can tell the two apart.',
+    options: [
+      { key: 'match', label: 'Its data folder', hint: 'What you gave as --user-data-dir when starting it, or a part of that only it has.', kind: 'text', def: '', pattern: '^[^\\x00-\\x1f]{3,255}$', must: 'must be 3 to 255 characters' },
+      { key: 'label', label: 'Label', hint: 'Shown at the top of its windows.', kind: 'text', def: '', pattern: '^[^\\x00-\\x1f]{1,40}$', must: 'must be at most 40 characters' },
+      { key: 'color', label: 'Color', kind: 'color', def: '#009E94' },
+      { key: 'width', label: 'Border thickness', hint: '0 is no border.', kind: 'number', def: 5, min: 0, max: 30, step: 1, unit: 'pt' },
+      { key: 'radius', label: 'Corner radius', hint: '0 is square.', kind: 'number', def: 16, min: 0, max: 60, step: 1, unit: 'pt' },
+      { key: 'tint', label: 'Tint over the window', hint: '0 is none.', kind: 'number', def: 0.05, min: 0, max: 0.5, step: 0.01 },
+    ],
+    needs: 'match',
+    hotkey: { label: 'Show or hide the marks', def: [HYPER, 't'], does: 'hide' },
+  },
 ];
 
 function isObject(v) { return v != null && typeof v === 'object' && !Array.isArray(v); }
@@ -182,6 +197,11 @@ function spoonConfig(name, v) {
       colors: { ok: v.ok, fail: v.fail, pending: '#8E8E93' }, textColor: v.textColor, textSize: v.textSize,
       backgroundColor: v.backdrop ? { red: 0, green: 0, blue: 0, alpha: 0.55 } : null,
     };
+  }
+  if (name === 'ClaudeTint') {
+    const part = i => parseInt(v.color.slice(i, i + 2), 16) / 255;
+    // The app's command line has the whole path, also if ~ or $HOME was typed in the Terminal.
+    return Object.assign({}, v, { match: v.match.replace(/^(~|\$HOME|\$\{HOME\})(?=\/)/, ''), color: { red: part(1), green: part(3), blue: part(5) } });
   }
   if (name === 'ScreenSharing') return Object.assign({}, v, { host: v.host || null, user: v.user || null });
   return v;
@@ -276,7 +296,7 @@ function hotkeyOf(config, x) {
   return e.hotkey !== undefined ? e.hotkey : x.hotkey.def;
 }
 
-function sourceURL(x) { return 'https://github.com/' + x.source + '/tree/' + x.ref + '/' + x.name + '.spoon2'; }
+function sourceURL(x) { return x.bundled ? 'https://github.com/nijaba/windOh/blob/main/windOh.spoon2/bundled/' + x.name + '.js' : 'https://github.com/' + x.source + '/tree/' + x.ref + '/' + x.name + '.spoon2'; }
 
 const isColor = v => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
 
