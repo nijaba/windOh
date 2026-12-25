@@ -697,6 +697,8 @@ New action type `desktop` (next, previous or a number; follow the window or stay
 - With an iPad as second screen: macOS switches desktops on the screen the pointer is on, so moves failed while it
   was on the other one (3 of 3). The helper now puts the pointer on the window's screen for the move, and back
   afterwards. 23 of 23 checks with the helper alone; windOh's code didn't change.
+- Between two desktops of the iPad: 28 of 28, also with the helper alone. Desktop numbers never move a window to
+  the other screen.
 
-Not checked: a second screen with several desktops, full screen apps in between, and apps other than TextEdit. Not reviewed yet. Not done: a way to
+Not checked: full screen apps in between, and apps other than TextEdit. Not reviewed yet. Not done: a way to
 install the helper, which has to be built by hand for now.
