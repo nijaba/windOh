@@ -13,7 +13,7 @@ setups are welcome in the [issues](https://github.com/nijaba/windOh/issues).
 Install the Spoon once, from the Hammerspoon 2 Console:
 
 ```js
-hs.spoons.install('windOh', { source: 'nijaba/windOh', ref: 'v0.16.1' })
+hs.spoons.install('windOh', { source: 'nijaba/windOh', ref: 'v0.17.0' })
 ```
 
 Then load and start it in `~/.config/hammerspoon2/init.js`:
@@ -65,7 +65,8 @@ Revert. Edit, delete or add your own in the settings file.
   cells. Esc closes it. Set `palettePosition` to `"center"` to open it in the middle of the screen.
   ![The palette](docs/images/m2-palette.png)
 - **Finder** (⌃⌥⌘ L): type to find an action or a layout, then Return.
-- **Menu**: actions are also in the windOh menu bar menu.
+- **Menu**: actions are also in the windOh menu bar menu, under Window. Those for the next and previous window show
+  while Autozoom is on.
 - **Folders** group actions in the menu and palette. A name that starts with `.` is hidden from
   menus and the palette but can still be used by chains, links and hotkeys.
 - **Chains** run several steps. `together` runs every step in one go; `step` runs one step each
@@ -294,28 +295,29 @@ rule. The first matching rule wins.
 
 ## Layouts
 
-Everything is in the windOh menu bar menu. The hotkeys above do the same things.
+Your layouts are at the top of the windOh menu bar menu: choose one to apply it. What you can do to a layout is under
+Manage Layouts, then its name. The hotkeys above work too.
 
 - **Applying a layout** brings its windows forward in saved order and focuses the first one, so
   windows saved in the same place stack with the first on top. After a display change it only
   takes focus when a window moved; Apply Now in the settings window and chain steps don't.
 - **Save Layout** stores the position of your windows now, along with the displays you have.
   If the name already exists, you choose Update.
-- **Update Layout** has two modes. Replace makes the layout your current windows. Merge adds
+- **Update** has two modes. Replace makes the layout your current windows. Merge adds
   your current windows to it and replaces saved windows of the same app and title.
-- **Layout Options**, per layout:
+- **Options**, per layout:
   - Match windows: by app and title, by front-to-back order, or any window.
   - Scale to Other Displays: fit the layout to displays of a different size.
   - Launch Missing Apps: start apps the layout uses that are not running.
   - Hide Other Apps: hide apps that are not in the layout.
 - **Use Automatically** picks the layout windOh applies by itself: one for these exact
-  displays, and one for any N displays. The menu shows the current choice.
+  displays, and one for any N displays. The menu shows the current choice; choose it again to turn it off.
 - **Last arrangement**: windOh remembers where your windows are every so often. Restore Last
   Arrangement puts them back where they were on the displays you have now.
 - **Undo**: after an automatic arrangement, a notification says how many windows moved and has
   an Undo button. Undo is also in the menu and on the hotkey.
 
-You can also rename and delete layouts from the menu. "Arrange Automatically" in the menu turns
+You can also rename and delete layouts there. "Arrange Automatically", at the end of Manage Layouts, turns
 the automatic arrangement on or off.
 
 **Spaces:** layouts arrange the windows on the Spaces you can see, and don't move windows from
@@ -540,7 +542,7 @@ editing the file. Changes are saved as you make them, into the same settings fil
 ## Settings file
 
 Settings live in `~/.config/hammerspoon2/windOh.json`. The settings window edits this file;
-to edit it by hand, use "Open Settings File" in the menu.
+to edit it by hand, open it from the General tab of that window.
 Pass `{configPath: '...'}` to `start()` to use another path. If you edit it by hand, windOh
 picks up the changes. If the file has an error, windOh shows a warning and never overwrites
 it: fix the error and it carries on.

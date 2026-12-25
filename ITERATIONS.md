@@ -811,3 +811,23 @@ Chrome used the chosen account, as the virtual machine has no Chrome.
 - **Browser for links**: a site can be a word between stars, such as `*acme*`. It matches the word anywhere in the link's
   address. Only the address counts: windOh doesn't see the message the link was in.
 - One new test (417 pass).
+
+## Iteration 25: A shorter menu (v0.17.0, 2026-12-25)
+
+**Why:** the owner found the windOh menu too long. It had 34 lines at the top level; the same settings now give 12.
+
+**What changed**
+- Layouts, sorts and Autozoom come first, one click away. Window actions share one "Window" submenu, with the palette and
+  keyboard mode.
+- "Manage Layouts" lists each layout, with everything that can be done to it: update, use automatically, options, rename
+  and delete. Before, each of these had its own list of layouts.
+- The actions for the next and previous window show only while Autozoom is on; their shortcuts are unchanged.
+- "Open Settings File" is only in the Settings window (General) now. If the file has an error, the menu's first line opens
+  that window.
+- 4 more tests (421 pass).
+
+**Sonnet's review (two small findings), both fixed:** without any layout, "Arrange Automatically" was missing, and hidden
+actions could leave a stray line.
+
+**Checked** in a temporary virtual machine on Hammerspoon 2.0.0-rc.5: the menu as drawn, a window action, undo, and setting a
+layout to be used automatically. The submenus were read from Hammerspoon, not looked at open.
