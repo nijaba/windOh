@@ -35,6 +35,7 @@ let filter = null
 let pending = null
 let scans = 0
 let asks = 0               // only the last shortcut pressed counts
+let reopening = null       // while a Claude is asked to show its window
 const opened = {}          // "main" or "second" -> when it was last opened from here
 let kinds = new Map()      // Claude's process id -> "second" or "main"
 const marks = new Map()    // window id -> { canvas, drawn }
@@ -176,18 +177,30 @@ function stop() {
 
 function refresh() { scan(); return obj }
 
-// Brings one of the two forward, also while the marks are hidden. One that isn't running, or has no window, is
-// opened: Claude then brings a copy that runs forward by itself.
+// What a click in the Dock sends: Claude then shows its window again. Sent to one process, as both copies have the same
+// name and bundle ID.
+const REOPEN = `ObjC.import("Foundation")
+function run(argv) {
+    const D = $.NSAppleEventDescriptor, error = Ref()
+    const event = D.appleEventWithEventClassEventIDTargetDescriptorReturnIDTransactionID(
+        0x61657674, 0x72617070, D.descriptorWithProcessIdentifier(Number(argv[0])), -1, 0)    // aevt, rapp
+    event.sendEventWithOptionsTimeoutError(1, 3, error)    // 1: no reply wanted
+    if (error[0] && !error[0].isNil()) throw new Error(ObjC.unwrap(error[0].localizedDescription))
+}`
+
+// Brings one of the two forward, also while the marks are hidden. One that has no window is asked to show it, and only
+// one that isn't running is opened: opening it again would start another copy on the same data folder.
 async function focus(kind) {
     const mine = ++asks
     const name = kind === "main" ? "The main Claude" : obj.label ? `Claude "${obj.label}"` : "The second Claude"
-    let running = false
+    let windowless = null
     try {
+        // Its window comes to the front when it shows, so a press meanwhile waits for that and then wins
+        if (reopening) { await reopening; if (mine !== asks) return }
         for (const app of claudes()) {
             const k = await kindOf(app.pid)
             if (mine !== asks) return
             if (k !== kind) continue
-            running = true
             const windows = hs.window.allWindows().filter(w => w.pid === app.pid && w.isStandard)
             if (windows.length && windows.every(w => w.isMinimized)) {
                 windows[0].isMinimized = false
@@ -195,16 +208,28 @@ async function focus(kind) {
                 if (mine !== asks) return
                 windows[0].focus()
             }
+            if (!windows.length) { windowless = windowless || app; continue }
             app.activate(true)
-            if (windows.length) { delete opened[kind]; return }
+            delete opened[kind]
+            return
         }
-        // -n: without it, macOS would bring the other copy forward instead
-        const args = kind === "main" ? ["-n", "-b", obj.bundleID] : obj.opener ? ["-a", obj.opener] : null
-        if (!args) {
-            if (!running) say(name + " is not running. To open it from here, name the app that starts it in windOh Settings, Extras")
+        if (mine !== asks) return
+        if (windowless) {
+            const sent = hs.task.runAsync("/usr/bin/osascript", ["-l", "JavaScript", "-e", REOPEN, String(windowless.pid)])
+            const shown = sent.catch(() => {}).then(() => new Promise(done => hs.timer.doAfter(0.4, done)))
+            reopening = shown
+            shown.then(() => { if (reopening === shown) reopening = null })
+            await sent
+            if (mine === asks) windowless.activate(true)
             return
         }
         if (Date.now() - (opened[kind] || 0) < 10000) return    // still starting
+        // -n: without it, macOS would bring the other copy forward instead
+        const args = kind === "main" ? ["-n", "-b", obj.bundleID] : obj.opener ? ["-a", obj.opener] : null
+        if (!args) {
+            say(name + " is not running. To open it from here, name the app that starts it in windOh Settings, Extras")
+            return
+        }
         opened[kind] = Date.now()
         await hs.task.runAsync("/usr/bin/open", args)
     } catch (e) {
