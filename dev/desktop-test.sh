@@ -8,6 +8,7 @@ D=~/Library/Caches/windOh-desktops; ME="windOh-${REPO:t}"; DOM=net.tenshu.Hammer
 [ -x "$HELPER" ] || { echo "usage: $0 <path of space-mover>"; exit 2; }
 hspid() { pgrep -x "Hammerspoon 2"; }
 visible() { "$HELPER" list | grep 'display 1 ' | sed -n 's/^\*.*desktop \([0-9]*\).*/\1/p'; }
+locked() { ioreg -n Root -d1 | grep -q '"CGSSessionScreenIsLocked"=Yes'; }
 mkdir -p $D/docs
 BEFORE=$(defaults read $DOM configLocation); INIT=$(md5 -q ~/.config/Hammerspoon2/init.js)
 echo "waiting for Hammerspoon 2 to quit"
@@ -32,6 +33,7 @@ cleanup() {
 trap cleanup EXIT; trap 'exit 130' HUP INT TERM
 rm -f $D/test.log $D/watch.log $D/state.json
 "$HERE/screen-lock.sh" take "$ME" 5 || exit 1; LOCKED=1
+locked && { echo "the screen is locked; nothing done"; exit 1; }
 [ "$(visible)" = 1 ] && [ "$("$HELPER" list | grep -c "display 1 .*desktop")" = 3 ] || { echo "needs 3 desktops on the first display, with the first one showing"; exit 1; }
 
 for f in moves stays; do echo "windOh test: this window $f" > $D/docs/$f.txt; chflags uchg $D/docs/$f.txt; done
@@ -73,3 +75,5 @@ zmodload zsh/datetime
 for i in {1..120}; do sleep 1; grep -q '^DONE' $D/test.log 2>/dev/null && break
   [ $i = 5 ] && echo "Hammerspoon windows open: $("$HELPER" windows | grep -c Hammerspoon)"; done
 grep -q '^DONE' $D/test.log 2>/dev/null || echo "the test didn't finish"
+locked && { echo "THE SCREEN WAS LOCKED DURING THE TEST: the result doesn't count"; exit 1; }
+exit 0
