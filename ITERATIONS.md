@@ -887,3 +887,15 @@ one, and a window closed within 10 s of starting Claude didn't come back.
 **Checked** in a temporary virtual machine on Hammerspoon 2.0.0-rc.5, with two copies of the real Claude app, signed out,
 and the real keys: windows closed, hidden, minimized and in full screen, quick presses, and a Claude that had quit. Each time
 the right one came forward, and no extra copy started. Not checked: a Claude that is signed in.
+
+## Docs: a safe app to start the second Claude (2026-12-26)
+
+**Why:** the README suggested an app made with `open -n` alone. Opened while that Claude ran without a window, such an app
+started another copy on the same data folder (seen in a temporary virtual machine with the real Claude app).
+
+**What changed:** the README has a script that shows the window of a Claude that runs, and starts only one that doesn't. No
+change to windOh itself.
+
+**Checked** in a temporary virtual machine, taken from the README as printed, in zsh and bash, with two copies of the real
+Claude app, signed out: not running, without a window, and behind another app. No extra copy started. Not checked: the
+Automator app itself.
