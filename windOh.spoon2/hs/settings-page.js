@@ -299,7 +299,7 @@ function pageMain(K, ICONS) {
   // ---- Actions ----------------------------------------------------------------------------
   const TYPE_NAMES = [['grid', 'Grid area'], ['move', 'Move by'], ['edge', 'Move to edge'], ['center', 'Center'],
     ['resize', 'Resize'], ['grow', 'Grow'], ['shrink', 'Shrink'], ['display', 'Move to display'], ['desktop', 'Move to desktop'],
-    ['fullscreen', 'Toggle full screen'], ['revert', 'Revert'], ['layout', 'Apply layout'], ['chain', 'Chain'], ['folder', 'Folder']];
+    ['fullscreen', 'Toggle full screen'], ['revert', 'Revert'], ['layout', 'Apply layout'], ['sort', 'Sort into desktops'], ['chain', 'Chain'], ['folder', 'Folder']];
   const EDGES8 = [['left', 'Left'], ['right', 'Right'], ['top', 'Top'], ['bottom', 'Bottom'], ['topLeft', 'Top left'], ['topRight', 'Top right'], ['bottomLeft', 'Bottom left'], ['bottomRight', 'Bottom right']];
   const ANCHORS = [['topLeft', 'Top left'], ['top', 'Top'], ['topRight', 'Top right'], ['left', 'Left'], ['center', 'Center'], ['right', 'Right'], ['bottomLeft', 'Bottom left'], ['bottom', 'Bottom'], ['bottomRight', 'Bottom right']];
   const UNITS = [['pt', 'points'], ['%', '% of display']];
@@ -472,6 +472,7 @@ function pageMain(K, ICONS) {
           check('a-follow', 'Go there with the window', 'Otherwise you come back to the desktop you were on.', () => a.follow !== false, field('follow')));
       }
       case 'layout': return group('Layout', pick('a-layout', 'Apply', '', st.cfg.layouts.map(l => [l.name, l.name]).concat(a.layout ? [] : [['', 'Choose…']]), () => a.layout || '', field('layout')));
+      case 'sort': return group('Sort into desktops', pick('a-layout', 'Desktops of', 'Set each window\'s desktop in the Layouts tab. Needs a helper: see the README.', st.cfg.layouts.map(l => [l.name, l.name]).concat(a.layout ? [] : [['', 'Choose…']]), () => a.layout || '', field('layout')));
       case 'chain': {
         const sp = steps(a, save);
         return [group('Chain', pick('a-cmode', 'Each press', '', [['together', 'Runs every step in turn'], ['step', 'Runs the next step'], ['stepPerWindow', 'Runs the next step for that window']], () => K.chainModeName(a.mode || 'together'), field('mode')), sp[0]), sp.slice(1)];
@@ -592,6 +593,10 @@ function pageMain(K, ICONS) {
         check('l-scale', 'Scale to other displays', 'Fit the layout to displays of another size.', () => l.scale !== false, tog('scale')),
         check('l-launch', 'Open apps that aren\'t running', '', () => !!l.launchApps, tog('launchApps')),
         check('l-hide', 'Hide apps that aren\'t in the layout', '', () => !!l.hideOthers, tog('hideOthers'))),
+      (l.windows || []).length ? group('Desktops',
+        h('div', { class: 'row muted small' }, 'Used by a "Sort into desktops" action. Applying the layout doesn\'t change desktops.'),
+        l.windows.map((w, i) => pick('l-desk-' + i, w.app || w.bundleID, w.title || '', [[0, 'Any']].concat(Array.from({ length: Math.max(9, w.desktop || 0) }, (_, n) => [n + 1, 'Desktop ' + (n + 1)])),
+          () => w.desktop || 0, v => { if (v) w.desktop = v; else delete w.desktop; save(); }))) : null,
       h('div', { class: 'row', style: 'border:0;gap:8px' },
         h('button', { class: 'b primary', disabled: readOnly(), onclick: () => runHost({ what: 'applyLayout', name: l.name }, 'Applied "' + l.name + '"') }, 'Apply Now'),
         h('button', { class: 'b', disabled: readOnly(), title: 'Make the layout your current windows', onclick: () => runHost({ what: 'updateLayout', name: l.name, mode: 'replace' }, 'Replaced "' + l.name + '" with the current windows') }, 'Replace with Current'),
@@ -600,8 +605,8 @@ function pageMain(K, ICONS) {
         h('button', { class: 'b danger', disabled: readOnly(), onclick: () => {
           if (st.confirmDelete !== l.name) { st.confirmDelete = l.name; setStatus('Click Delete again to delete "' + l.name + '".', true); return; }
           st.confirmDelete = null;
-          const users = K.flatten(st.cfg.actions).filter(x => x.action.type === 'layout' && x.action.layout === l.name).map(x => '"' + x.action.name + '"');
-          if (users.length) { setStatus('Can\'t delete: the action ' + users.join(', ') + ' applies it. Change that first.', true); return; }
+          const users = K.flatten(st.cfg.actions).filter(x => (x.action.type === 'layout' || x.action.type === 'sort') && x.action.layout === l.name).map(x => '"' + x.action.name + '"');
+          if (users.length) { setStatus('Can\'t delete: the action ' + users.join(', ') + ' uses it. Change that first.', true); return; }
           K.deleteLayout(st.cfg, l.name); commit(['layouts', 'auto'], 'Deleted "' + l.name + '"');
         } }, 'Delete')),
     ];

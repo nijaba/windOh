@@ -9,6 +9,8 @@ const G = require('./geometry.js');
 const { resolveScreens } = require('./screens.js');
 const { matchWindows, appKey, looseTitle, cleanName } = require('./match.js');
 
+const { desktopFor } = require('./sort.js');
+
 const LAYOUT_DEFAULTS = { match: 'app', scale: true, launchApps: false, hideOthers: false };
 
 // opts.keepIds: also store window IDs (used for "last arrangement" snapshots, not saved layouts).
@@ -81,11 +83,21 @@ function layoutApps(layout) {
 }
 
 // Update a layout from a fresh snapshot (made with makeLayout).
+// Desktop numbers aren't in a snapshot: windows keep the one the layout has for them,
+// unless their title changed and it can't be told which was theirs.
 //   "replace": the snapshot's windows and displays replace the layout's; options are kept.
 //   "merge":   windows in the snapshot replace saved windows of the same app and title
 //              (exact, then ignoring case and numbers); other snapshot windows are added;
 //              saved windows not in the snapshot stay.
 function updateLayout(layout, snapshot, mode) {
+  // Windows with the same title on several desktops keep theirs in order.
+  const old = new Map(matchWindows(snapshot.windows, layout.windows.map((w, id) => Object.assign({}, w, { id })), 'app').map(p => [p.saved, layout.windows[p.id]]));
+  const withDesktop = (w, i) => {
+    const was = old.get(i);
+    const d = desktopFor(layout, w) || (was && cleanName(was.title) === cleanName(w.title) && was.desktop);
+    return d ? Object.assign({}, w, { desktop: d }) : w;
+  };
+  snapshot = Object.assign({}, snapshot, { windows: snapshot.windows.map(withDesktop) });
   const keep = pick(layout, ['name'].concat(Object.keys(LAYOUT_DEFAULTS)));
   if (mode !== 'merge') {
     return Object.assign({}, layout, { displays: snapshot.displays, windows: snapshot.windows, savedAt: snapshot.savedAt }, keep);

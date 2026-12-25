@@ -45,6 +45,7 @@ function windowProblem(w) {
   if (!w.bundleID && !w.app) return 'needs "bundleID" or "app"';
   if (!isObject(w.frac) || !['x', 'y', 'w', 'h'].every(k => isNum(w.frac[k]))) return 'needs "frac" with numbers x, y, w, h';
   if (w.display !== undefined && !(Number.isInteger(w.display) && w.display >= 0)) return '"display" must be a whole number from 0';
+  if (w.desktop !== undefined && !(Number.isInteger(w.desktop) && w.desktop >= 1)) return '"desktop" must be a desktop number from 1';
   return null;
 }
 
@@ -122,7 +123,7 @@ function eachDefault(config, fn) {
   for (const map of [config.auto.sets, config.auto.counts]) for (const k of Object.keys(map)) fn(map, k);
 }
 
-// Renaming a layout updates any default that points to it. Throws if the new name is taken.
+// Renaming a layout updates any default and action that points to it. Throws if the new name is taken.
 function renameLayout(config, from, to) {
   const l = findLayout(config, from);
   if (!l) throw new Error('no layout called "' + from + '"');
@@ -130,6 +131,7 @@ function renameLayout(config, from, to) {
   if (findLayout(config, to)) throw new Error('a layout called "' + to + '" already exists');
   l.name = to;
   eachDefault(config, (map, k) => { if (map[k] === from) map[k] = to; });
+  for (const { action } of A.flatten(config.actions || [])) if ((action.type === 'layout' || action.type === 'sort') && action.layout === from) action.layout = to;
   return config;
 }
 
