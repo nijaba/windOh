@@ -240,6 +240,7 @@ function kit() {
     revert: {},
     layout: { layout: '' },
     sort: { layout: '' },
+    autozoom: { width: 1200, gap: 8 },
     chain: { mode: 'together', steps: [] },
     folder: { actions: [] },
   };

@@ -19,6 +19,7 @@
 //   fullscreen {}                                toggle full screen
 //   revert   {}                                  back to the frame from before windOh first moved it
 //   layout   {layout}                            apply a saved layout
+//   autozoom {width, gap}                        on or off: tile every window, grow the active one
 //   sort     {layout}                            move windows to the desktops set in a layout; needs the helper
 //   chain    {mode: "together"|"step"|"stepPerWindow", steps: [action | {ref: name}]}
 //                                                 (older names "all", "loop" and "loopPerWindow" still work)
@@ -272,7 +273,7 @@ module.exports = { ANCHORS, frameFor, targetScreen, flatten, findAction, isHidde
 
 // ---- checks for the settings file ----------------------------------------------------------
 
-const TYPES = ['grid', 'move', 'edge', 'center', 'resize', 'grow', 'shrink', 'display', 'desktop', 'fullscreen', 'revert', 'layout', 'sort', 'chain', 'folder'];
+const TYPES = ['grid', 'move', 'edge', 'center', 'resize', 'grow', 'shrink', 'display', 'desktop', 'fullscreen', 'revert', 'layout', 'sort', 'autozoom', 'chain', 'folder'];
 
 // Returns an error message or null. Names must be unique across all folders.
 function actionsProblem(actions) {
@@ -318,7 +319,7 @@ function stepsProblem(steps, where, actions) {
   return null;
 }
 
-const NUMBER_FIELDS = { grid: ['cols', 'rows', 'x', 'y', 'w', 'h'], move: ['dx', 'dy'], resize: ['w', 'h'], grow: ['amount'], shrink: ['amount'] };
+const NUMBER_FIELDS = { grid: ['cols', 'rows', 'x', 'y', 'w', 'h'], move: ['dx', 'dy'], resize: ['w', 'h'], grow: ['amount'], shrink: ['amount'], autozoom: ['width', 'gap'] };
 
 // Where a desktop action goes, as the helper wants it: "right", "left" or a number. null if it can't be.
 function desktopTarget(a) {
@@ -333,6 +334,7 @@ function numbersProblem(a) {
     if (a[k] !== undefined && !(typeof a[k] === 'number' && Number.isFinite(a[k]))) return '"' + k + '" must be a number';
     if (a[k] !== undefined && a[k] < 0 && a.type !== 'move') return '"' + k + '" can\'t be negative';
   }
+  if (a.type === 'autozoom' && a.width !== undefined && a.width < 200) return '"width" must be 200 or more';
   if (a.type === 'desktop' && desktopTarget(a) === null) return '"to" must be "next", "previous" or a desktop number from 1';
   if (a.type === 'desktop' && a.follow !== undefined && typeof a.follow !== 'boolean') return '"follow" must be true or false';
   if (a.type === 'grid' && (a.x >= a.cols || a.y >= a.rows)) return 'x and y must be inside the grid';

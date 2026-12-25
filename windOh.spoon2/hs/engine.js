@@ -27,6 +27,9 @@ class Engine {
     this.stopped = false;
     this.applySeq = 0;            // a new apply cancels the launch polling of an older one
     this.moving = () => null;     // set by Actions: a promise while a window is on its way to another desktop
+    this.held = false;            // Autozoom is on: its tiles are no arrangement to remember or restore
+    this.release = () => {};      // set by windOh: ends Autozoom; called before a layout is applied
+    this.refit = () => {};        // set by windOh: puts Autozoom's tiles back in place
     this.busyUntil = 0;           // app rules wait while a layout places windows
   }
 
@@ -70,6 +73,7 @@ class Engine {
     const layout = typeof layoutOrName === 'string' ? C.findLayout(this.store.config, layoutOrName) : layoutOrName;
     if (!layout) { this.ui.alert('No layout called "' + layoutOrName + '"'); return null; }
     const label = o.label || layout.name;
+    if (this.held) this.release();
 
     const seq = ++this.applySeq;
     this.busyUntil = Math.max(this.busyUntil, this.now() + 1500);
@@ -167,7 +171,7 @@ class Engine {
   // ---- last arrangement per display set ---------------------------------------------------
 
   rememberLast(force) {
-    if (this.stopped || this.asleep) return;
+    if (this.stopped || this.asleep || this.held) return;
     if (!force && this.now() < this.quietUntil) return;
     const key = this.currentKey();
     const snap = this.snapshot(LAST_NAME, { keepIds: true, match: 'app' });
@@ -256,6 +260,8 @@ class Engine {
     const changed = key !== this.handledKey || (wake && key !== this.knownKey);
     this.handledKey = key;
     this.knownKey = key;
+    if (this.held && !changed) { this.refit(); return; }
+    if (this.held) this.release();
     if (!this.opt('autoApply')) return;
     const notify = this.opt('notifyOnAutoApply');
     if (changed) {

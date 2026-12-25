@@ -743,3 +743,23 @@ comes back. On demand only. Each window of a layout can have a desktop, set in t
 and the README promised that a sort could gather windows from several displays.
 
 Not checked on screen: apps other than TextEdit, and moves of more than two desktops.
+
+## Iteration 21: Autozoom (v0.15.0, 2026-12-25)
+
+New action type `autozoom`, asked for by the owner: every window of a display becomes a tile, and the active one grows to
+1200 points by the full height, then goes back to its tile when another window or the desktop becomes active.
+
+- While it is on, the emergency stop's keys first show all the tiles; twice within 2 seconds stops windOh.
+- While it is on, no arrangement is remembered. Turning it off, stopping windOh or applying a layout puts the windows
+  back where they were.
+- 404 unit tests, 14 of them new.
+- `dev/test-windows.sh m12`: 11 of 11 on the owner's screen, limited to three TextEdit windows, with an iPad connected.
+  A window is at full size about 0.16 seconds after it becomes active. No other window moved.
+- The first runs showed that `activate()` on the Finder is often ignored by macOS when the Finder has no window, which left
+  a window active in the overview. `setFrontmost()` works.
+
+**Review (Sonnet):** four findings, all fixed: a focus change just before turning it off could keep windows from growing the next
+time; a layout left the windows it didn't place as tiles; a window slow to shrink could keep its big size as its tile; and the
+tiles didn't follow a change of the display's size or the Dock.
+
+Not checked on screen: more than three windows, apps with a minimum size, and changes of display while it is on.

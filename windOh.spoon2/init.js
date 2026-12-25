@@ -13,6 +13,7 @@ const { Actions } = require('./hs/actions.js');
 const { Palette } = require('./hs/palette.js');
 const { KeyboardMode } = require('./hs/keyboard.js');
 const { Hover } = require('./hs/hover.js');
+const { Autozoom } = require('./hs/autozoom.js');
 const { Extras } = require('./hs/extras.js');
 const { SettingsWindow } = require('./hs/settings.js');
 const { DEFAULT_HOTKEYS } = require('./core/settings.js');
@@ -41,6 +42,9 @@ const windOh = {
     this.keyboardMode = new KeyboardMode(this);
     this.hover = new Hover(this);
     this.extras = new Extras(this);
+    this.autozoom = new Autozoom(this);
+    this.engine.release = () => this.autozoom.stop();
+    this.engine.refit = () => this.autozoom.refit();
     this.store.onChange = () => {
       if (!this.settings.recording) { this.bindHotkeysFromConfig(); this.actions.bindHotkeys(); }
       this.extras.sync();
@@ -65,6 +69,7 @@ const windOh = {
     this.running = false;          // first: nothing re-binds hotkeys while we stop
     this.unbindHotkeys();
     try { hs.urlevent.bind('windoh', null); } catch (e) {}
+    if (this.autozoom) { try { this.autozoom.stop(); } catch (e) {} }
     if (this.settings) { try { this.settings.close(); } catch (e) {} }
     if (this.extras) { try { this.extras.stop(); } catch (e) {} }
     if (this.palette) { try { this.palette.close(); } catch (e) {} }
@@ -98,7 +103,7 @@ const windOh = {
       undo: () => this.engine.undoLast(),
       save: () => this.ui.promptSave(),
       restore: () => this.engine.restoreLast(),
-      stop: () => this.stop(),
+      stop: () => { if (!this.autozoom.escape()) this.stop(); },
       settings: () => this.settings.open(),
     };
     const specs = this.hotkeySpecs();

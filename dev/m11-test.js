@@ -1,4 +1,4 @@
-// dev/m11-test.js: on-screen check of sorting into desktops, against the dev build. Run by dev/m11-test.sh, which
+// dev/m11-test.js: on-screen check of sorting into desktops, against the dev build. Run by dev/test-windows.sh, which
 // opens three locked TextEdit windows, "windOh sort one", "two" and "three". Needs desktops 1 to 3 on the main
 // display, with 1 showing. The test layout lives in memory only, and matches no window but those three.
 (function () {
