@@ -710,3 +710,16 @@ desktops, and changing displays during a move.
 
 Not checked: full screen apps in between, and apps other than TextEdit. The helper is
 published as [nijaba/space-mover](https://github.com/nijaba/space-mover), and has to be built from source.
+
+## Check: Hammerspoon 2.0.0-rc.5 (2026-12-25)
+
+windOh's `main` (v0.12.0 and the desktop actions) on 2.0.0-rc.3 and 2.0.0-rc.5, in a temporary virtual machine with
+three displays. windOh itself is unchanged.
+
+- Same results on both: 156 checks pass and the same 2 fail, both in keyboard mode (opening the palette from it, and
+  holding N). Their cause isn't known yet.
+- 8 of 8 new windows noticed, 8 of 8 placed by an app rule, and 12 of 12 restarts without a crash, on both.
+- On the owner's Mac, `dev/desktop-test.sh` on rc.5: 31 of 31.
+
+A first run on the Mac failed because the screen was locked, which said nothing about rc.5. `dev/desktop-test.sh` now
+stops if the screen is locked, and rejects a result if it is locked at the end.
