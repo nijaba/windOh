@@ -909,5 +909,6 @@ second Claude as its own app with one command. Unlike an Automator app, it becom
 use `.claude-instances/work/` (with the final slash, so `work2` doesn't match) and `Claude Work`. No change to windOh
 itself: the extra's hints name no folder.
 
-**Checked** with windOh 0.19.1 and a copy made by that project: matching `.claude-instances/test/` marked its window and
-not the other second Claude's. Not checked: `Claude Work` as the app that starts it.
+**Checked** with windOh 0.19.1 and copies made by that project: matching `.claude-instances/test/` marked its window and
+not the other second Claude's; with `.claude-instances/work/` and the copy named Work as the app that starts it,
+⌃⌥⌘ 2 opened it when it wasn't running.
