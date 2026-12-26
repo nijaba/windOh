@@ -899,3 +899,16 @@ change to windOh itself.
 **Checked** in a temporary virtual machine, taken from the README as printed, in zsh and bash, with two copies of the real
 Claude app, signed out: not running, without a window, and behind another app. No extra copy started. Not checked: the
 Automator app itself.
+
+## Docs: second-claude-launcher replaces the Automator app (2026-12-26)
+
+**Why:** the owner made [second-claude-launcher](https://github.com/nijaba/second-claude-launcher), which installs the
+second Claude as its own app with one command. Unlike an Automator app, it becomes Claude, so Claude gets its Dock icon.
+
+**What changed:** the Second Claude part of the README points to it instead of the Automator script, and its examples
+use `.claude-instances/work/` (with the final slash, so `work2` doesn't match) and `Claude Work`. No change to windOh
+itself: the extra's hints name no folder.
+
+**Checked** with windOh 0.19.1 and copies made by that project: matching `.claude-instances/test/` marked its window and
+not the other second Claude's; with `.claude-instances/work/` and the copy named Work as the app that starts it,
+⌃⌥⌘ 2 opened it when it wasn't running.
