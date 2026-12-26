@@ -372,47 +372,28 @@ In the settings file, a missing option means the default, and `"hotkey": null` m
 rings, in the order they close in; the last one stays around the pointer.
 
 **Second Claude** is for a second copy of the Claude app, signed in to another account and started with its own data
-folder:
+folder. To make one, use [second-claude-launcher](https://github.com/nijaba/second-claude-launcher), a separate and
+unofficial project:
 
 ```bash
-open -n -a Claude --args --user-data-dir="$HOME/.claude-work"
+git clone https://github.com/nijaba/second-claude-launcher.git
+cd second-claude-launcher
+./install.sh Work
 ```
 
-Put that folder, or a part of it that only it has, in the extra's settings, with a label. windOh reads it from the
-app's command line (`ps`) and draws over the window; nothing inside Claude is changed. A window that another one
-partly covers, or that is full screen, isn't marked. ⌃⌥⌘ 1 brings the main Claude to the front and ⌃⌥⌘ 2 the second one,
-also while the marks are hidden (`mainKey` and `secondKey` in the settings file). One without a window shows it again, and one that isn't running is opened. For the
-second, that needs the name of an app that starts it (`opener`). To make one, create an Application in Automator with a
-Run Shell Script action, and paste this with your own folder on the first line:
+That makes the app `Claude Work`, with its data in `~/.claude-instances/work/`. In the extra's settings, put
+`.claude-instances/work/` as its data folder, with the final slash so that `work2` doesn't match, `Claude Work` as the
+app that starts it, and a label. windOh reads the folder from the app's command line (`ps`) and draws over the window;
+nothing inside Claude is changed. A window that another one partly covers, or that is full screen, isn't marked.
+windOh marks only one second Claude. ⌃⌥⌘ 1 brings the main Claude to the front and ⌃⌥⌘ 2 the second one, also while
+the marks are hidden (`mainKey` and `secondKey` in the settings file). One without a window shows it again, and one
+that isn't running is opened; for the second, through the app that starts it (`opener`).
 
-```bash
-DIR="$HOME/.claude-work"
-# Claude's own process, not its helpers, which have the same --user-data-dir
-for p in $(/bin/ps -xww -o pid=,comm= | /usr/bin/awk '/\/Contents\/MacOS\/Claude$/ { print $1 }'); do
-  case "$(/bin/ps -ww -o command= -p "$p") " in *" --user-data-dir=$DIR "*)
-    # It is running: ask it to show its window, as a click in the Dock does
-    /usr/bin/osascript -l JavaScript - "$p" <<'JS'
-ObjC.import("AppKit")
-function run(argv) {
-  const pid = Number(argv[0]), D = $.NSAppleEventDescriptor, error = Ref()
-  const event = D.appleEventWithEventClassEventIDTargetDescriptorReturnIDTransactionID(
-    0x61657674, 0x72617070, D.descriptorWithProcessIdentifier(pid), -1, 0)    // aevt, rapp: reopen
-  event.sendEventWithOptionsTimeoutError(1, 3, error)
-  if (error[0] && !error[0].isNil()) throw new Error(ObjC.unwrap(error[0].localizedDescription))
-  $.NSRunningApplication.runningApplicationWithProcessIdentifier(pid).activateWithOptions(3)
-}
-JS
-    exit ;;
-  esac
-done
-/usr/bin/open -n -b com.anthropic.claudefordesktop --args --user-data-dir="$DIR"
-```
-
-Don't use the `open -n` command alone for this: if that Claude is running without a window, it starts another copy on the same
-data folder, and both keep running.
+Don't start the second Claude with `open -n` alone: if it is running without a window, that starts another copy on the
+same data folder, and both keep running.
 
 ```json
-"ClaudeTint": { "enabled": true, "match": ".claude-work", "opener": "Claude Work", "label": "Work", "color": "#009E94", "width": 5, "radius": 16, "tint": 0.05 }
+"ClaudeTint": { "enabled": true, "match": ".claude-instances/work/", "opener": "Claude Work", "label": "Work", "color": "#009E94", "width": 5, "radius": 16, "tint": 0.05 }
 ```
 
 With Hammerspoon 2.0.0-rc.1, a new window may get its `FocusBorder` border only once it is moved: a bug
