@@ -9,6 +9,7 @@ const { BorderPreview } = require('./border-preview.js');
 const { html } = require('./settings-page.js');
 const { displaySetKey } = require('../core/screens.js');
 const sys = require('./system.js');
+const chrome = require('./chrome.js');
 
 const TITLE = 'windOh Settings';
 const SIZE = { w: 840, h: 640 };
@@ -26,6 +27,7 @@ class SettingsWindow {
     this.stale = false;      // the file changed while recording: send it once recording ends
     this.tab = null;
     this.installed = [];     // apps in the Applications folders, read when the window opens
+    this.chromeAccounts = [];   // the names in Chrome's Profiles menu, read then too
     this.browsers = [];      // [bundle ID, name], likewise
     this.preview = null;     // FocusBorder's border around this window
   }
@@ -42,6 +44,7 @@ class SettingsWindow {
     }
     this.tab = tab || null;
     try { this.installed = sys.installedApps(); } catch (e) {}
+    try { this.chromeAccounts = chrome.accounts(); } catch (e) {}
     try { this.browsers = sys.browsers(); } catch (e) {}
     const m = hs.screen.main();
     const f = m ? m.frame : { x: 0, y: 0, w: 1440, h: 900 };
@@ -105,7 +108,7 @@ class SettingsWindow {
     this.rev++;
     const d = S.pageData(cfg, {
       path: this.store.path, error: this.store.error, screens: screens.map(s => ({ name: s.name, uuid: s.uuid })),
-      setKey: screens.length ? displaySetKey(screens) : '', apps, installed: this.installed, browsers: this.browsers, linksHere, version, extras: this.spoon.extras ? this.spoon.extras.status : {},
+      setKey: screens.length ? displaySetKey(screens) : '', apps, installed: this.installed, chromeAccounts: this.chromeAccounts, browsers: this.browsers, linksHere, version, extras: this.spoon.extras ? this.spoon.extras.status : {},
     });
     d.rev = this.rev;
     if (this.tab) { d.tab = this.tab; this.tab = null; }

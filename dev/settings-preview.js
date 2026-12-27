@@ -11,6 +11,7 @@ const data = S.pageData(parsed.config, {
   screens: [{ name: 'Studio Display', uuid: 'A' }, { name: 'Built-in Retina Display', uuid: 'B' }], setKey: 'A,B',
   apps: ['Finder', 'Safari', 'Terminal', 'TextEdit'],
   installed: ['Calendar', 'Finder', 'Google Chrome', 'Mail', 'Safari', 'Visual Studio Code'],
+  chromeAccounts: ['Home', 'Work'],
   browsers: [['com.google.Chrome', 'Google Chrome'], ['com.apple.Safari', 'Safari']],
   extras: { Statuslets: { state: 'on' }, URLDispatcher: { state: 'on' }, AppHotkeys: { state: 'on', rows: { 1: 'Undo' } }, FocusBorder: { state: 'on' }, MouseCircle: { state: 'on', clash: 'Left Half' }, ConfigReloader: { state: 'error', error: 'no network' } },
 });

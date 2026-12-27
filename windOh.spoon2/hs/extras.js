@@ -5,6 +5,7 @@
 const X = require('../core/extras.js');
 const S = require('../core/settings.js');
 const sys = require('./system.js');
+const chrome = require('./chrome.js');
 
 const K = S.kit();
 const SEAL_PLUGINS = __dirname + '/../seal';
@@ -51,6 +52,7 @@ class Extras {
 
   stop() {
     this.stopped = true;
+    chrome.stop();
     if (this.timer) { try { this.timer.stop(); } catch (e) {} this.timer = null; }
     this.unbindHotkeys();
     for (const name of [...this.running]) this.setRunning(name, false);
@@ -231,6 +233,7 @@ class Extras {
     const sp = spoonOf(x.name);
     if (need && !(typeof sp.isConnected === 'function' && sp.isConnected())) return this.spoon.ui.alert(x.title + ': fill in "' + need + '" in windOh Settings, Extras');
     if (does !== 'hide') {
+      chrome.stop();   // an account's window still on its way would take the front back
       if (x.name === 'Seal') {
         this.spoon.ui.pickerWin = sys.focusedId();   // act on the window that was in front
         // Both take plain keys, which now belong to the launcher.
@@ -249,7 +252,14 @@ class Extras {
   // A shortcut in an extra's list.
   pressRow(x, row, i, does) {
     if (this.status[x.name].state !== 'on') return;
+    if (X.isChromeRow(row)) return this.goToAccount(row.account);
+    chrome.stop();
     try { if (does) spoonOf(x.name)[does](i); else spoonOf(x.name).toggle(row.app); } catch (e) { this.fail(x, e); this.tell(); }
+  }
+
+  goToAccount(name) {
+    chrome.goTo(name).then(ok => { if (!ok) this.spoon.ui.alert('Chrome has no account "' + name + '" in its Profiles menu'); },
+      e => { console.log('[windOh] AppHotkeys: ' + e.message); this.spoon.ui.alert('Chrome could not open the account "' + name + '"'); });
   }
 
   bindHotkeys() {

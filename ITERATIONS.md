@@ -941,3 +941,23 @@ windOh v0.20.0 on 2.0.0-rc.5 and 2.0.1, in a temporary virtual machine with thre
 - 2.0.1 lets a key or mouse watcher send extra events by returning a list. windOh's watchers return only yes or no.
 
 Not checked: anything on the owner's own screen, Autozoom, sorting windows into desktops, and Second Claude.
+
+## Iteration 30: Shortcuts for Chrome accounts (v0.21.0, 2026-12-27)
+
+**Why:** App shortcuts brought up whichever Chrome window was used last. The owner uses four Chrome accounts and wanted a
+shortcut for each.
+
+**What changed**
+- A row in App shortcuts can name a Chrome account, as in Chrome's Profiles menu. Its shortcut goes to that account's
+  window, or opens one, and starts Chrome if needed. It never hides Chrome. Other rows work as before.
+- windOh chooses the account in Chrome's own menu, so it reads none of Chrome's files. The AppHotkeys Spoon is unchanged.
+- With the window on another desktop, macOS can switch to that desktop and leave another app in front. windOh looks until
+  the window has stayed in front, for up to about 2.5 s.
+- The settings suggest the accounts while Chrome is running, and say when a name isn't one of them.
+- 10 more tests (442 pass).
+
+**Checked** in a temporary virtual machine on Hammerspoon 2.0.0-rc.5, with Chrome 159 and three made-up accounts, using the
+real shortcuts: Chrome not running, no window yet, behind another app, minimized, Chrome hidden, and on another desktop
+under another app (one press each time). Also with Chrome in French, whose window titles use another dash. The earlier
+on-screen checks of App shortcuts and of the first extras still pass. Not checked there: signed-in accounts, or a Chrome
+with a single account.
