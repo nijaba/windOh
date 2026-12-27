@@ -13,7 +13,7 @@ setups are welcome in the [issues](https://github.com/nijaba/windOh/issues).
 Install the Spoon once, from the Hammerspoon 2 Console:
 
 ```js
-hs.spoons.install('windOh', { source: 'nijaba/windOh', ref: 'v0.19.1' })
+hs.spoons.install('windOh', { source: 'nijaba/windOh', ref: 'v0.20.0' })
 ```
 
 Then load and start it in `~/.config/hammerspoon2/init.js`:

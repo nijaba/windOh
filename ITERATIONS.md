@@ -913,7 +913,7 @@ itself: the extra's hints name no folder.
 not the other second Claude's; with `.claude-instances/work/` and the copy named Work as the app that starts it,
 ⌃⌥⌘ 2 opened it when it wasn't running.
 
-## Iteration 29: More than one extra Claude (2026-12-27)
+## Iteration 29: More than one extra Claude (v0.20.0, 2026-12-27)
 
 **Why:** Second Claude marked only one copy, while second-claude-launcher can install several.
 
