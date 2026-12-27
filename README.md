@@ -372,18 +372,15 @@ In the settings file, a missing option means the default, and `"hotkey": null` m
 rings, in the order they close in; the last one stays around the pointer.
 
 **Second Claude** is for a second copy of the Claude app, signed in to another account and started with its own data
-folder. To make one, use [SecundOh](https://github.com/nijaba/secundoh), a separate and unofficial project:
+folder. To make one, use [SecundOh](https://github.com/nijaba/secundoh), a separate and unofficial Mac app. SecundOh can
+also draw the colored borders and has the same shortcuts, so with it you may not need this extra. Use one or the other: with
+both on, you see two borders, and both answer a shortcut. To keep only windOh's shortcuts, set the border thickness and the
+tint to 0 and leave the label empty.
 
-```bash
-git clone https://github.com/nijaba/secundoh.git
-cd secundoh
-./install.sh Work
-```
-
-That makes the app `Claude Work`, with its data in `~/.claude-instances/work/`. In the extra's settings, put
-`.claude-instances/work/` as its data folder, with the final slash so that `work2` doesn't match, `Claude Work` as the
-app that starts it, and a label. windOh reads the folder from the app's command line (`ps`) and draws over the window;
-nothing inside Claude is changed. A window that another one partly covers, or that is full screen, isn't marked.
+A Claude called Work in SecundOh is the app `Claude Work`, with its data in `~/.claude-instances/work/`. In the extra's
+settings, put `.claude-instances/work/` as its data folder, with the final slash so that `work2` doesn't match, `Claude
+Work` as the app that starts it, and a label. windOh reads the folder from the app's command line (`ps`) and draws over the
+window; nothing inside Claude is changed. A window that another one partly covers, or that is full screen, isn't marked.
 ⌃⌥⌘ 1 brings the main Claude to the front and ⌃⌥⌘ 2 the second one, also while
 the marks are hidden (`mainKey` and `secondKey` in the settings file). One without a window shows it again, and one
 that isn't running is opened; for the second, through the app that starts it (`opener`).
