@@ -928,3 +928,16 @@ not the other second Claude's; with `.claude-instances/work/` and the copy named
 two of them made by second-claude-launcher: each got its own border and label and the main one none; ⌃⌥⌘ 1, 2 and 3 went to
 the right one, also when the third had no window or had quit, and no extra copy started. The settings page was checked in a
 browser. Not checked: Claudes that are signed in.
+
+## Check: Hammerspoon 2.0.1 (2026-12-27)
+
+windOh v0.20.0 on 2.0.0-rc.5 and 2.0.1, in a temporary virtual machine with three displays. windOh itself is unchanged.
+2.0.0 is rc.5 with a new version number, so it wasn't tested separately.
+
+- Same results on both: 156 checks pass and the same 2 fail as on earlier versions, both in keyboard mode (opening the
+  palette from it, and holding N). Their cause isn't known yet.
+- 8 of 8 new windows noticed, 8 of 8 placed by an app rule, the same Settings window sizes, and 12 of 12 restarts without a
+  crash, on both.
+- 2.0.1 lets a key or mouse watcher send extra events by returning a list. windOh's watchers return only yes or no.
+
+Not checked: anything on the owner's own screen, Autozoom, sorting windows into desktops, and Second Claude.
