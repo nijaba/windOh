@@ -807,6 +807,50 @@ test('ClaudeTint: of two quick presses, the last one wins', async () => {
   assert.deepEqual(w.front, [10]);
 });
 
+test('ClaudeTint: each further Claude has its own mark and shortcut, and can be opened', async () => {
+  const list = [
+    { pid: 10, command: '/Applications/Claude', windows: [at(1, 0)] },
+    { pid: 11, command: '/Applications/Claude --user-data-dir=/x/work/desktop', windows: [at(2, 200)] },
+    { pid: 12, command: '/Applications/Claude --user-data-dir=/x/work2/desktop', windows: [at(3, 400)] },
+    { pid: 13, command: '/Applications/Claude --user-data-dir=/x/unknown/desktop', windows: [at(4, 600)] },
+  ];
+  const w = claudes(list);
+  Object.assign(w.tint, X.spoonConfig('ClaudeTint', X.values({ extras: { ClaudeTint: { match: '/work/', label: 'Work', color: '#FF0000',
+    others: [{ label: 'Club', match: '~/work2/', color: '#0000FF' }, { label: 'Lab', match: '/lab/', opener: 'Claude Lab' }] } } }, X.find('ClaudeTint'))));
+  w.tint.start(); await w.settle();
+  const seen = () => w.drawn.map(c => [c.frame.x, c.els.find(e => e.type === 'text').text, c.els[0].fillColor.red, c.els[0].fillColor.blue]).sort((a, b) => a[0] - b[0]);
+  assert.deepEqual(seen(), [[200, 'Work', 1, 0], [400, 'Club', 0, 1]], 'the main one and one it does not know have no mark');
+  await w.tint.focusOther(0); await w.tint.focusSecond(); await w.tint.focusMain();
+  assert.deepEqual([w.front, w.opens, w.alerts], [[12, 11, 10], [], []]);
+  await w.tint.focusOther(1); await w.tint.focusOther(1);
+  assert.deepEqual(w.opens.splice(0), ['-a Claude Lab'], 'opened once');
+  list.splice(2, 1); await w.tint.focusOther(0);
+  assert.match(w.alerts.splice(0).join(), /^Claude "Club" is not running\. To open it/);
+  assert.deepEqual(w.opens, []);
+  w.tint.others = []; w.tint.refresh(); await w.settle();
+  assert.deepEqual(seen(), [[200, 'Work', 1, 0]]);
+  w.tint.match = ''; w.tint.others = [{ label: 'Work', match: '/work/', opener: '', color: { red: 0, green: 1, blue: 0 } }]; w.tint.refresh(); await w.settle();
+  assert.deepEqual(seen(), [[200, 'Work', 0, 0]], 'also without a second one');
+  w.tint.stop();
+});
+
+test('Extras: the shortcut of a further Claude goes to that one, and its row is checked', () => {
+  const file = require.resolve('../windOh.spoon2/bundled/ClaudeTint.js');
+  const log = [];
+  require.cache[file] = { id: file, filename: file, loaded: true, exports: { start() {}, stop() {}, refresh() {}, focusOther: i => log.push(i) } };
+  try {
+    const others = [{ label: 'Club', match: '/club/' }, { label: 'Lab', match: '/lab/', key: [HYPER, '9'] }, { label: 'Pub', match: '/pub/', key: [HYPER, '2'] }];
+    const w = world({ ClaudeTint: { enabled: true, match: '/work/', others } });
+    w.ex.start();
+    w.bound.find(b => b.key === '9').fn();
+    assert.deepEqual(log, [1]);
+    assert.deepEqual(Object.keys(w.ex.status.ClaudeTint.rows), ['2'], 'the second Claude has that shortcut');
+  } finally { delete require.cache[file]; }
+  const problem = o => parse({ ClaudeTint: { others: [o] } });
+  assert.equal(problem({ label: 'Lab', match: '/lab/', color: '#112233', key: [HYPER, '3'] }).ok, true);
+  for (const bad of [{ label: 'Lab' }, { match: '/lab/' }, { label: 'Lab', match: 'x' }, { label: 'Lab', match: '/lab/', color: 'red' }]) assert.equal(problem(bad).ok, false, JSON.stringify(bad));
+});
+
 test('Extras: the other shortcuts of an extra call their function, also while its marks are hidden', () => {
   const file = require.resolve('../windOh.spoon2/bundled/ClaudeTint.js');
   const log = [];

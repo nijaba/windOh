@@ -912,3 +912,19 @@ itself: the extra's hints name no folder.
 **Checked** with windOh 0.19.1 and copies made by that project: matching `.claude-instances/test/` marked its window and
 not the other second Claude's; with `.claude-instances/work/` and the copy named Work as the app that starts it,
 ⌃⌥⌘ 2 opened it when it wasn't running.
+
+## Iteration 29: More than one extra Claude (2026-12-27)
+
+**Why:** Second Claude marked only one copy, while second-claude-launcher can install several.
+
+**What changed**
+- More Claudes, a list in the Second Claude settings: each row has a label, a data folder, a color and, optionally, the app
+  that starts it and a shortcut. The border's thickness, the corners and the tint are shared.
+- Settings made before this work as they were, and ⌃⌥⌘ 1 and 2 are unchanged.
+- In the settings page, a list can hold a color, and a row is added by itself only once all it needs is filled in.
+- 2 more tests (432 pass).
+
+**Checked** in a temporary virtual machine on Hammerspoon 2.0.0-rc.5, with three copies of the real Claude app, signed out,
+two of them made by second-claude-launcher: each got its own border and label and the main one none; ⌃⌥⌘ 1, 2 and 3 went to
+the right one, also when the third had no window or had quit, and no extra copy started. The settings page was checked in a
+browser. Not checked: Claudes that are signed in.

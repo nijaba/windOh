@@ -1,5 +1,5 @@
-// bundled/ClaudeTint.js: marks the windows of a second Claude, started with its own --user-data-dir, with a
-// border, a light tint and a label, so it can't be mistaken for the main one. Nothing inside Claude is changed: it
+// bundled/ClaudeTint.js: marks the windows of a second Claude, started with its own --user-data-dir, and of any
+// others, with a border, a light tint and a label, so none can be mistaken for the main one. Nothing inside Claude is changed: it
 // is a click-through canvas over the window. hs/extras.js sets the values below and calls start, stop and refresh.
 'use strict';
 
@@ -22,7 +22,10 @@ const obj = {
     /** Strength of the colour over the whole window, from 0 (none) to 1. */
     tint: 0.05,
 
-    start, stop, refresh, focusMain, focusSecond,
+    /** More copies, each { match, opener, label, color } as above. */
+    others: [],
+
+    start, stop, refresh, focusMain, focusSecond, focusOther,
 }
 
 const EVENTS = [
@@ -36,8 +39,9 @@ let pending = null
 let scans = 0
 let asks = 0               // only the last shortcut pressed counts
 let reopening = null       // while a Claude is asked to show its window
-const opened = {}          // "main" or "second" -> when it was last opened from here
-let kinds = new Map()      // Claude's process id -> "second" or "main"
+let opened = {}            // kind -> when it was last opened from here
+// A kind is "main", or a place in copies(): 0 is the second Claude, 1 the first of the others.
+let kinds = new Map()      // Claude's process id -> its kind
 const marks = new Map()    // window id -> { canvas, drawn }
 
 const onWindow = () => schedule()
@@ -47,7 +51,7 @@ const onApp = app => {
 }
 
 const onQuit = app => {
-    if (!app || !app.bundleID || app.bundleID === obj.bundleID) { delete opened.main; delete opened.second }
+    if (!app || !app.bundleID || app.bundleID === obj.bundleID) opened = {}
     onApp(app)
 }
 
@@ -55,11 +59,15 @@ function claudes() {
     return hs.application.runningApplications().filter(a => a.bundleID === obj.bundleID)
 }
 
-// Both copies have the same name and bundle ID: only their arguments differ
+function copies() { return [obj, ...obj.others] }
+
+// All copies have the same name and bundle ID: only their arguments differ
 async function kindOf(pid) {
     try {
         const r = await hs.task.runAsync("/bin/ps", ["-ww", "-p", String(pid), "-o", "command="])
-        return obj.match && r.stdout.includes("--user-data-dir") && r.stdout.includes(obj.match) ? "second" : "main"
+        if (!r.stdout.includes("--user-data-dir")) return "main"
+        const i = copies().findIndex(c => c.match && r.stdout.includes(c.match))
+        return i < 0 ? "main" : i
     } catch (e) {
         return null    // it quit meanwhile
     }
@@ -70,7 +78,7 @@ async function scan() {
     const found = new Map()
     for (const pid of claudes().map(a => a.pid)) {
         const kind = await kindOf(pid)
-        if (kind) found.set(pid, kind)
+        if (kind !== null) found.set(pid, kind)
     }
     if (mine !== scans) return    // a later look has begun, perhaps with other settings
     kinds = found
@@ -87,7 +95,7 @@ function overlap(a, b) {
     return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
 }
 
-// The second Claude's windows that nothing covers: the canvas floats above every window, so it
+// The marked Claudes' windows that nothing covers, each with its copy: the canvas floats above every window, so it
 // would otherwise show through whatever is in front.
 function uncovered() {
     const out = new Map()
@@ -98,15 +106,16 @@ function uncovered() {
             if (!w.isStandard || w.isMinimized) continue
             const r = w.frame
             const f = { x: r.x, y: r.y, w: r.w, h: r.h }
-            if (kinds.get(w.pid) === "second" && !w.isFullscreen && !above.some(o => overlap(o, f))) out.set(w.id, f)
+            const copy = copies()[kinds.get(w.pid)]    // none for the main one, or one just removed from the settings
+            if (copy && !w.isFullscreen && !above.some(o => overlap(o, f))) out.set(w.id, { f, copy })
             above.push(f)
         } catch (e) { /* closed while we looked */ }
     }
     return out
 }
 
-function elements(f) {
-    const color = alpha => ({ ...obj.color, alpha })
+function elements(f, copy) {
+    const color = alpha => ({ ...copy.color, alpha })
     const els = []
     if (obj.tint > 0) {
         els.push({ type: "rectangle", action: "fill", fillColor: color(obj.tint),
@@ -117,12 +126,12 @@ function elements(f) {
         els.push({ type: "rectangle", action: "stroke", strokeColor: color(1), strokeWidth: w,
             frame: { x: w / 2, y: w / 2, w: f.w - w, h: f.h - w }, roundedRectRadii: Math.max(0, obj.radius - w / 2) })
     }
-    if (obj.label) {
-        const w = Math.min(f.w, 28 + obj.label.length * 8)
+    if (copy.label) {
+        const w = Math.min(f.w, 28 + copy.label.length * 8)
         const x = (f.w - w) / 2
         els.push({ type: "rectangle", action: "fill", fillColor: color(1),
             frame: { x, y: 0, w, h: 22 }, roundedRectRadii: 6 })
-        els.push({ type: "text", text: obj.label, textSize: 12, textWeight: "semibold", textAlignment: "center",
+        els.push({ type: "text", text: copy.label, textSize: 12, textWeight: "semibold", textAlignment: "center",
             textColor: { red: 1, green: 1, blue: 1, alpha: 1 }, frame: { x, y: 3, w, h: 17 } })
     }
     return els
@@ -130,12 +139,12 @@ function elements(f) {
 
 function update() {
     if (!filter) return
-    const now = [...kinds.values()].includes("second") ? uncovered() : new Map()
+    const now = [...kinds.values()].some(k => k !== "main") ? uncovered() : new Map()
     for (const [id, mark] of marks) {
         if (!now.has(id)) { mark.canvas.destroy(0); marks.delete(id) }
     }
-    for (const [id, f] of now) {
-        const key = JSON.stringify([f, obj.color, obj.label, obj.width, obj.radius, obj.tint])
+    for (const [id, { f, copy }] of now) {
+        const key = JSON.stringify([f, copy.color, copy.label, obj.width, obj.radius, obj.tint])
         let mark = marks.get(id)
         if (!mark) {
             const canvas = hs.canvas.create(f)
@@ -147,7 +156,7 @@ function update() {
             marks.set(id, mark)
         }
         if (mark.drawn === key) continue
-        mark.canvas.setFrame(f).replaceElements(elements(f))
+        mark.canvas.setFrame(f).replaceElements(elements(f, copy))
         if (mark.drawn === null) mark.canvas.show(0)
         mark.drawn = key
     }
@@ -188,11 +197,12 @@ function run(argv) {
     if (error[0] && !error[0].isNil()) throw new Error(ObjC.unwrap(error[0].localizedDescription))
 }`
 
-// Brings one of the two forward, also while the marks are hidden. One that has no window is asked to show it, and only
+// Brings one of them forward, also while the marks are hidden. One that has no window is asked to show it, and only
 // one that isn't running is opened: opening it again would start another copy on the same data folder.
 async function focus(kind) {
     const mine = ++asks
-    const name = kind === "main" ? "The main Claude" : obj.label ? `Claude "${obj.label}"` : "The second Claude"
+    const copy = copies()[kind]
+    const name = kind === "main" ? "The main Claude" : copy.label ? `Claude "${copy.label}"` : "The second Claude"
     let windowless = null
     try {
         // Its window comes to the front when it shows, so a press meanwhile waits for that and then wins
@@ -225,7 +235,7 @@ async function focus(kind) {
         }
         if (Date.now() - (opened[kind] || 0) < 10000) return    // still starting
         // -n: without it, macOS would bring the other copy forward instead
-        const args = kind === "main" ? ["-n", "-b", obj.bundleID] : obj.opener ? ["-a", obj.opener] : null
+        const args = kind === "main" ? ["-n", "-b", obj.bundleID] : copy.opener ? ["-a", copy.opener] : null
         if (!args) {
             say(name + " is not running. To open it from here, name the app that starts it in windOh Settings, Extras")
             return
@@ -240,6 +250,7 @@ async function focus(kind) {
 }
 function say(text) { hs.ui.alert(text).duration(3).show() }
 function focusMain() { return focus("main") }
-function focusSecond() { return focus("second") }
+function focusSecond() { return focus(0) }
+function focusOther(i) { return focus(i + 1) }
 
 module.exports = obj
