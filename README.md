@@ -372,12 +372,11 @@ In the settings file, a missing option means the default, and `"hotkey": null` m
 rings, in the order they close in; the last one stays around the pointer.
 
 **Second Claude** is for a second copy of the Claude app, signed in to another account and started with its own data
-folder. To make one, use [second-claude-launcher](https://github.com/nijaba/second-claude-launcher), a separate and
-unofficial project:
+folder. To make one, use [SecundOh](https://github.com/nijaba/secundoh), a separate and unofficial project:
 
 ```bash
-git clone https://github.com/nijaba/second-claude-launcher.git
-cd second-claude-launcher
+git clone https://github.com/nijaba/secundoh.git
+cd secundoh
 ./install.sh Work
 ```
 
