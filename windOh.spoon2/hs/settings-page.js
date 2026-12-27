@@ -786,9 +786,11 @@ function pageMain(K, ICONS) {
   function accounts() { return (links().profiles || []).map(p => p.name); }
   // What can be picked for a field, and a note if what it has isn't among it.
   function suggested(f) { return f.suggest === 'profiles' ? accounts() : f.suggest ? st.data[f.suggest] : []; }
-  function notFound(f, v) {
+  function notFound(f, v, row) {
+    if (f.suggest === 'chromeAccounts' && v && row && row.app && row.app.toLowerCase() !== 'google chrome') return h('span', { class: 'hint err' }, 'Only for Google Chrome');
     if (!f.suggest || !v || suggested(f).some(n => n.toLowerCase() === v.toLowerCase())) return null;
     if (f.suggest === 'profiles') return K.isAccount(links(), v) ? null : h('span', { class: 'hint err' }, 'Not one of your Chrome accounts, so Chrome chooses the profile');
+    if (f.suggest === 'chromeAccounts') return suggested(f).length ? h('span', { class: 'hint err' }, 'Not in Chrome\'s Profiles menu') : null;
     return suggested(f).length ? h('span', { class: 'hint' }, 'Not found in your Applications folders') : null;
   }
 
@@ -809,7 +811,7 @@ function pageMain(K, ICONS) {
       // Take the suggested spelling: AppHotkeys tells upper and lower case apart.
       const spelled = v => suggested(f).find(n => n.toLowerCase() === v.toLowerCase()) || v;
       return [textIn(key, () => row[f.key], v => change(f, spelled(v.trim()) || undefined), { list: f.suggest ? 'list-' + f.suggest : null, 'aria-label': f.label, disabled: ro }),
-        notFound(f, row[f.key])];
+        notFound(f, row[f.key], row)];
     };
     const put = (row, f, v) => { if (v === undefined) delete row[f.key]; else row[f.key] = v; };
     const draft = st.drafts[id] || (st.drafts[id] = {});
@@ -923,6 +925,7 @@ function pageMain(K, ICONS) {
             h('div', { class: 'item' + (x === sel ? ' on' : ''), id: nid('x-' + x.name + '-line'), onclick: () => choose(x.name) }, extraLine(x)))]))),
         h('div', { class: 'detail' }, one(sel))),
       h('datalist', { id: 'list-installed' }, st.data.installed.map(a => h('option', { value: a }))),
+      h('datalist', { id: 'list-chromeAccounts' }, st.data.chromeAccounts.map(a => h('option', { value: a }))),
       h('datalist', { id: 'list-profiles' }, accounts().map(a => h('option', { value: a }))),
     ];
   }

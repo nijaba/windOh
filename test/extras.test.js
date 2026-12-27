@@ -416,6 +416,39 @@ test('Extras: a list shortcut gives way to an earlier extra', () => {
   assert.deepEqual(w.ex.status.AppHotkeys.rows, { 0: 'Show or hide the border' });
 });
 
+test('AppHotkeys: a row can name a Chrome account', () => {
+  const apps = [{ app: 'Google Chrome', account: 'Work', hotkey: [HYPER, 'x'] }];
+  assert.equal(X.extrasProblem({ AppHotkeys: { apps } }), null);
+  assert.match(X.extrasProblem({ AppHotkeys: { apps: [{ app: 'Google Chrome', account: 5 }] } }), /row 1: "account" must be a name/);
+  assert.equal(X.isChromeRow(apps[0]), true);
+  assert.equal(X.isChromeRow({ app: 'google chrome', account: 'Work' }), true);
+  assert.equal(X.isChromeRow({ app: 'Google Chrome' }), false);
+  assert.equal(X.isChromeRow({ app: 'Safari', account: 'Work' }), false);
+  const config = Object.assign(C.defaultConfig(), { extras: { AppHotkeys: { enabled: true, apps } } });
+  assert.equal(users(config, [HYPER, 'x'])[0].label, 'Google Chrome, Work');
+});
+
+test('Extras: a Chrome account\'s shortcut goes to the account, the others to the Spoon', async () => {
+  const w = world({ AppHotkeys: { enabled: true, apps: [
+    { app: 'Google Chrome', account: 'Work', hotkey: [HYPER, 'x'] }, { app: 'Google Chrome', hotkey: [HYPER, 'y'] }, { app: 'Safari', account: 'Work', hotkey: [HYPER, 'w'] }] } }, { installed: ['AppHotkeys'] });
+  w.ex.start();
+  w.loaded.AppHotkeys.toggle = name => w.log.push('toggle ' + name);
+  const chrome = require('../windOh.spoon2/hs/chrome.js');
+  const real = chrome.goTo;
+  chrome.goTo = async name => { w.log.push('account ' + name); return name === 'Work'; };
+  try {
+    w.take();
+    for (const b of w.bound) b.fn();
+    assert.deepEqual(w.take(), ['account Work', 'toggle Google Chrome', 'toggle Safari']);
+    w.config.extras.AppHotkeys.apps[0].account = 'Gone';
+    w.ex.sync();
+    w.take();
+    w.bound[0].fn();
+    await new Promise(r => setImmediate(r));
+    assert.deepEqual(w.take(), ['account Gone', 'alert Chrome has no account "Gone" in its Profiles menu']);
+  } finally { chrome.goTo = real; }
+});
+
 // ---- URLDispatcher ---------------------------------------------------------------------------
 
 test('siteRegex: a site, its subdomains and its parts, but not look-alikes', () => {

@@ -13,7 +13,7 @@ setups are welcome in the [issues](https://github.com/nijaba/windOh/issues).
 Install the Spoon once, from the Hammerspoon 2 Console:
 
 ```js
-hs.spoons.install('windOh', { source: 'nijaba/windOh', ref: 'v0.20.0' })
+hs.spoons.install('windOh', { source: 'nijaba/windOh', ref: 'v0.21.0' })
 ```
 
 Then load and start it in `~/.config/hammerspoon2/init.js`:
@@ -340,7 +340,7 @@ a red one that it needs attention.
 | Auto reload | [ConfigReloader](https://github.com/cmsj/Spoons2) | Reloads Hammerspoon when a `.js` file in its config folder changes, such as `init.js` or a Spoon | |
 | Launcher | [Seal](https://github.com/cmsj/Spoons2) | A launcher for apps, sums and windOh's own actions and layouts | ⌃⌥⌘ A |
 | Screen sharing | [ScreenSharing](https://github.com/cmsj/Spoons2) | Connects to another Mac, or ends the session | ⌃⌥⌘ C |
-| App shortcuts | [AppHotkeys](https://github.com/cmsj/Spoons2) | Opens, shows or hides an app | Yours, one per app |
+| App shortcuts | [AppHotkeys](https://github.com/cmsj/Spoons2) | Opens, shows or hides an app, or goes to a Chrome account | Yours, one per app or account |
 | Browser for links | [URLDispatcher](https://github.com/cmsj/Spoons2) | Opens each link in the browser and Chrome account you chose for its site or app | |
 | Status lights | [Statuslets](https://github.com/cmsj/Spoons2) | Shows small lights that say whether something works, such as your internet connection | |
 | Keep awake | [Caffeine](https://github.com/cmsj/Spoons2) | A cup in the menu bar that keeps the display awake | ⌃⌥⌘ N |
@@ -445,6 +445,17 @@ folder, with the same capitals; the settings window suggests them as you type.
   { "app": "Visual Studio Code", "hotkey": [["ctrl", "alt", "cmd"], "v"] }
 ] }
 ```
+
+If you use several Chrome accounts (profiles), give each its own row, with the account's name as in Chrome's Profiles
+menu. Its shortcut goes to that account's window, also on another desktop, or opens one if there is none. It never
+hides Chrome.
+
+```json
+{ "app": "Google Chrome", "account": "Work", "hotkey": [["ctrl", "alt"], "1"] }
+```
+
+These are the names in Chrome's menu, not those you give under `profiles` in URLDispatcher. If you rename an account in
+Chrome, change it here too.
 
 A shortcut that something else in windOh already uses doesn't work, and the settings window says
 what uses it. If two rows have the same one, the first row gets it.

@@ -34,7 +34,7 @@ const GROUPS = ['On screen', 'Apps and links', 'Mac and Hammerspoon'];
 // choices: [[value, label]]), text (matching pattern, or empty), list (rows with these fields, each an
 // option of its own; the first field, the row's name, and those with "required" must be there), hotkey
 // (a shortcut or null; "does" is the function it calls, in a list with the row's place in it), browser (its bundle ID), command (see splitCommand). "when" names a check that must be on for the option to matter. "suggest" on a text
-// names what the page offers while typing: installed (apps). "needs" on an extra names a text it can't
+// names what the page offers while typing: installed (apps), profiles (named in URLDispatcher), chromeAccounts (in Chrome's menu). "needs" on an extra names a text it can't
 // work without.
 // hotkey.does: the Spoon's function to call, or "hide" to stop it until pressed again.
 const CATALOG = [
@@ -98,10 +98,11 @@ const CATALOG = [
   }, CMSJ),
   Object.assign({
     name: 'AppHotkeys', title: 'App shortcuts', group: 'Apps and links',
-    about: 'Each shortcut opens its app or brings it to the front. Pressed again, it hides the app.',
+    about: 'Each shortcut opens its app or brings it to the front. Pressed again, it hides the app. With a Chrome account, it goes to that account\'s window, or opens one.',
     options: [
       { key: 'apps', label: 'Apps', kind: 'list', def: [], add: 'Add App', fields: [
         { key: 'app', label: 'App', hint: 'name in the Applications folder', kind: 'text', suggest: 'installed', pattern: APP_NAME, must: APP_NAME_MUST },
+        { key: 'account', label: 'Chrome account', hint: 'optional, as in Chrome\'s Profiles menu', kind: 'text', suggest: 'chromeAccounts', pattern: ACCOUNT, must: ACCOUNT_MUST },
         { key: 'hotkey', label: 'Shortcut', kind: 'hotkey' },
       ] },
     ],
@@ -293,6 +294,9 @@ function openWith(url, bundleID, profile) {
   return { bundleID, args: ['-n', '-b', bundleID, '--args', '--profile-directory=' + profile, url] };
 }
 
+// Whether a row of App shortcuts is for one Chrome account. An account set for another app is ignored.
+function isChromeRow(row) { return !!row.account && String(row.app).toLowerCase() === 'google chrome'; }
+
 // The label of the text it needs and doesn't have yet, or null.
 function missing(config, x) {
   return x.needs && !values(config, x)[x.needs] ? x.options.find(o => o.key === x.needs).label : null;
@@ -378,4 +382,4 @@ function onlyOurInstalls(paths, names) {
   return paths.length > 0 && paths.every(p => names.some(n => p.startsWith('Spoons/' + n + '/') || p.startsWith('Spoons/' + n + '.spoon2/')));
 }
 
-module.exports = { CATALOG, GROUPS, HAMMERSPOON, splitCommand, siteRegex, browserId, profileFolder, rowForApp, openWith, find, isEnabled, values, spoonConfig, missing, matchRows, hotkeyOf, sourceURL, extrasProblem, onlyOurInstalls };
+module.exports = { CATALOG, GROUPS, HAMMERSPOON, splitCommand, siteRegex, browserId, profileFolder, rowForApp, openWith, isChromeRow, find, isEnabled, values, spoonConfig, missing, matchRows, hotkeyOf, sourceURL, extrasProblem, onlyOurInstalls };
