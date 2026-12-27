@@ -33,7 +33,7 @@ const GROUPS = ['On screen', 'Apps and links', 'Mac and Hammerspoon'];
 // order; label and hint are for the first, lastLabel and lastHint for the last), number, check, choice (one of
 // choices: [[value, label]]), text (matching pattern, or empty), list (rows with these fields, each an
 // option of its own; the first field, the row's name, and those with "required" must be there), hotkey
-// (a shortcut or null; outside a list, "does" is the function it calls), browser (its bundle ID), command (see splitCommand). "when" names a check that must be on for the option to matter. "suggest" on a text
+// (a shortcut or null; "does" is the function it calls, in a list with the row's place in it), browser (its bundle ID), command (see splitCommand). "when" names a check that must be on for the option to matter. "suggest" on a text
 // names what the page offers while typing: installed (apps). "needs" on an extra names a text it can't
 // work without.
 // hotkey.does: the Spoon's function to call, or "hide" to stop it until pressed again.
@@ -156,7 +156,7 @@ const CATALOG = [
   }, CMSJ),
   {
     name: 'ClaudeTint', title: 'Second Claude', group: 'On screen', bundled: true,
-    about: 'If you run a second Claude app with its own data folder, its windows get a colored border and a label, so you can tell the two apart.',
+    about: 'If you run more than one Claude app, each with its own data folder, their windows get a colored border and a label, so you can tell them apart.',
     options: [
       { key: 'match', label: 'Its data folder', hint: 'What you gave as --user-data-dir when starting it, or a part of that only it has.', kind: 'text', def: '', pattern: '^[^\\x00-\\x1f]{3,255}$', must: 'must be 3 to 255 characters' },
       { key: 'opener', label: 'App that starts it', hint: 'Its shortcut below opens this app if the second Claude isn\'t running.', kind: 'text', def: '', suggest: 'installed', pattern: APP_NAME, must: APP_NAME_MUST },
@@ -167,6 +167,13 @@ const CATALOG = [
       { key: 'tint', label: 'Tint over the window', hint: '0 is none.', kind: 'number', def: 0.05, min: 0, max: 0.5, step: 0.01 },
       { key: 'mainKey', label: 'Go to the main Claude', kind: 'hotkey', def: [HYPER, '1'], does: 'focusMain' },
       { key: 'secondKey', label: 'Go to the second Claude', kind: 'hotkey', def: [HYPER, '2'], does: 'focusSecond' },
+      { key: 'others', label: 'More Claudes', hint: 'For a third Claude and any after it. They share the border, corners and tint above. The data folder is as above, and no part of another\'s.', kind: 'list', def: [], add: 'Add Claude', fields: [
+        { key: 'label', label: 'Label', kind: 'text', width: 78, pattern: '^[^\\x00-\\x1f]{1,40}$', must: 'must be at most 40 characters' },
+        { key: 'match', label: 'Its data folder', kind: 'text', required: true, width: 158, pattern: '^[^\\x00-\\x1f]{3,255}$', must: 'must be 3 to 255 characters' },
+        { key: 'opener', label: 'App that starts it', kind: 'text', width: 110, suggest: 'installed', pattern: APP_NAME, must: APP_NAME_MUST },
+        { key: 'color', label: 'Color', kind: 'color', def: '#7A3FF2', width: 40 },
+        { key: 'key', label: 'Shortcut', kind: 'hotkey', does: 'focusOther' },
+      ] },
     ],
     needs: 'match',
     hotkey: { label: 'Show or hide the marks', def: [HYPER, 't'], does: 'hide' },
@@ -204,10 +211,13 @@ function spoonConfig(name, v) {
     };
   }
   if (name === 'ClaudeTint') {
-    const part = i => parseInt(v.color.slice(i, i + 2), 16) / 255;
+    const rgb = c => { const part = i => parseInt(c.slice(i, i + 2), 16) / 255; return { red: part(1), green: part(3), blue: part(5) }; };
     // The app's command line has the whole path, also if ~ or $HOME was typed in the Terminal.
+    const folder = m => m.replace(/^(~|\$HOME|\$\{HOME\})(?=\/)/, '');
     const { mainKey, secondKey, ...look } = v;   // windOh binds the shortcuts
-    return Object.assign(look, { match: v.match.replace(/^(~|\$HOME|\$\{HOME\})(?=\/)/, ''), color: { red: part(1), green: part(3), blue: part(5) } });
+    const def = find(name).options.find(o => o.key === 'others').fields.find(f => f.key === 'color').def;
+    const others = v.others.map(o => ({ label: o.label, match: folder(o.match), opener: o.opener || '', color: rgb(o.color || def) }));
+    return Object.assign(look, { match: folder(v.match), color: rgb(v.color), others });
   }
   if (name === 'ScreenSharing') return Object.assign({}, v, { host: v.host || null, user: v.user || null });
   return v;

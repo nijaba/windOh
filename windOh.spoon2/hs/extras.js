@@ -247,9 +247,9 @@ class Extras {
   }
 
   // A shortcut in an extra's list.
-  pressRow(x, row) {
+  pressRow(x, row, i, does) {
     if (this.status[x.name].state !== 'on') return;
-    try { hs.spoons[x.name].toggle(row.app); } catch (e) { this.fail(x, e); this.tell(); }
+    try { if (does) spoonOf(x.name)[does](i); else spoonOf(x.name).toggle(row.app); } catch (e) { this.fail(x, e); this.tell(); }
   }
 
   bindHotkeys() {
@@ -267,9 +267,11 @@ class Extras {
         if (user) { clash(user.label); continue; }
         taken.push(h);
         const own = x.options.find(o => o.kind === 'hotkey' && o.key === h.row);
-        const row = h.row !== undefined && !own && X.values(this.config, x)[x.options.find(o => o.kind === 'list').key][h.row];
+        const list = x.options.find(o => o.kind === 'list');
+        const row = h.row !== undefined && !own && X.values(this.config, x)[list.key][h.row];
+        const does = row && list.fields.find(f => f.kind === 'hotkey').does;
         try {
-          const hk = hs.hotkey.bind(h.spec[0], h.spec[1], () => (row ? this.pressRow(x, row) : this.press(x, own && own.does)));
+          const hk = hs.hotkey.bind(h.spec[0], h.spec[1], () => (row ? this.pressRow(x, row, h.row, does) : this.press(x, own && own.does)));
           if (hk) this.hotkeys.push(hk); else clash('another app');
         } catch (e) { clash('another app'); console.log('[windOh] could not bind ' + h.label + ': ' + e.message); }
       }

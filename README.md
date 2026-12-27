@@ -13,7 +13,7 @@ setups are welcome in the [issues](https://github.com/nijaba/windOh/issues).
 Install the Spoon once, from the Hammerspoon 2 Console:
 
 ```js
-hs.spoons.install('windOh', { source: 'nijaba/windOh', ref: 'v0.19.1' })
+hs.spoons.install('windOh', { source: 'nijaba/windOh', ref: 'v0.20.0' })
 ```
 
 Then load and start it in `~/.config/hammerspoon2/init.js`:
@@ -344,7 +344,7 @@ a red one that it needs attention.
 | Browser for links | [URLDispatcher](https://github.com/cmsj/Spoons2) | Opens each link in the browser and Chrome account you chose for its site or app | |
 | Status lights | [Statuslets](https://github.com/cmsj/Spoons2) | Shows small lights that say whether something works, such as your internet connection | |
 | Keep awake | [Caffeine](https://github.com/cmsj/Spoons2) | A cup in the menu bar that keeps the display awake | ⌃⌥⌘ N |
-| Second Claude | Part of windOh | Marks the windows of a second Claude app with a colored border and a label | ⌃⌥⌘ T shows or hides them; ⌃⌥⌘ 1 and 2 go to the main and the second Claude |
+| Second Claude | Part of windOh | Marks the windows of a second Claude app, and of any others, with a colored border and a label | ⌃⌥⌘ T shows or hides them; ⌃⌥⌘ 1 and 2 go to the main and the second Claude |
 
 The nine Spoons are by Chris Jones, under the MIT license.
 
@@ -385,7 +385,7 @@ That makes the app `Claude Work`, with its data in `~/.claude-instances/work/`. 
 `.claude-instances/work/` as its data folder, with the final slash so that `work2` doesn't match, `Claude Work` as the
 app that starts it, and a label. windOh reads the folder from the app's command line (`ps`) and draws over the window;
 nothing inside Claude is changed. A window that another one partly covers, or that is full screen, isn't marked.
-windOh marks only one second Claude. ⌃⌥⌘ 1 brings the main Claude to the front and ⌃⌥⌘ 2 the second one, also while
+⌃⌥⌘ 1 brings the main Claude to the front and ⌃⌥⌘ 2 the second one, also while
 the marks are hidden (`mainKey` and `secondKey` in the settings file). One without a window shows it again, and one
 that isn't running is opened; for the second, through the app that starts it (`opener`).
 
@@ -394,6 +394,13 @@ same data folder, and both keep running.
 
 ```json
 "ClaudeTint": { "enabled": true, "match": ".claude-instances/work/", "opener": "Claude Work", "label": "Work", "color": "#009E94", "width": 5, "radius": 16, "tint": 0.05 }
+```
+
+For a third Claude and any after it, add a row under More Claudes, each with its own label, data folder, color and, if you
+like, app that starts it and shortcut. They share the border's thickness, the corners and the tint. In the settings file:
+
+```json
+"others": [{ "label": "Club", "match": ".claude-instances/club/", "opener": "Claude Club", "color": "#7A3FF2", "key": [["ctrl", "alt", "cmd"], "3"] }]
 ```
 
 With Hammerspoon 2.0.0-rc.1, a new window may get its `FocusBorder` border only once it is moved: a bug

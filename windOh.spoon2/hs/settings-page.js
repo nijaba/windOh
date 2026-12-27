@@ -81,6 +81,8 @@ table.rules input[type=text] { width: 100%; }
 table.rules input[type=number] { width: 56px; }
 table.rules select { max-width: 160px; }
 table.rules button { white-space: nowrap; }
+table.rules tr:has(input[type=color]) .combo:not(.rec) { min-width: 64px; }
+table.rules input[type=color] { width: 36px; }
 .steps .step { display: flex; align-items: center; gap: 6px; padding: 3px 0; }
 .steps .step .i { width: 18px; color: var(--sub, GrayText); text-align: right; }
 input[type=color] { width: 44px; height: 24px; padding: 0 2px; margin-left: 4px; }
@@ -792,7 +794,7 @@ function pageMain(K, ICONS) {
 
   // The rows of a list option, and an empty one to add. What is typed there is kept until added, and
   // a note says so; typing doesn't redraw it, or the click that ends the typing would be lost.
-  // With a name and a shortcut nothing is missing, so such a row is added by itself.
+  // With a name, a shortcut and what else it needs, nothing is missing, so such a row is added by itself.
   function listEditor(x, o, rows, set) {
     const id = 'x-' + x.name + '-' + o.key;
     const ro = readOnly();
@@ -801,6 +803,7 @@ function pageMain(K, ICONS) {
     const cell = (f, key, row, change, self) => {
       if (f.kind === 'hotkey') return recorder(key, () => row[f.key], v => change(f, v || undefined), { self });
       if (f.kind === 'browser') return selectEl(key, (row[f.key] ? [] : [[undefined, 'Choose…']]).concat(st.data.browsers), row[f.key], v => change(f, v), { 'aria-label': f.label, disabled: ro });
+      if (f.kind === 'color') return h('input', { type: 'color', id: nid(key), value: row[f.key] || f.def, 'aria-label': f.label, disabled: ro, onchange: e => change(f, e.target.value.toUpperCase()) });
       if (f.kind === 'number') return h('input', { type: 'number', id: nid(key), value: row[f.key] == null ? f.def : row[f.key], min: f.min, max: f.max, step: 'any', 'aria-label': f.label, disabled: ro,
         onchange: e => change(f, e.target.value === '' ? undefined : Number(e.target.value)) });
       // Take the suggested spelling: AppHotkeys tells upper and lower case apart.
@@ -823,7 +826,7 @@ function pageMain(K, ICONS) {
     const typed = (f, v) => {
       put(draft, f, v);
       setStatus('', false);
-      if (hot && draft[name.key] && draft[hot.key]) return add();
+      if (hot && draft[hot.key] && o.fields.every(g => !(g === name || g.required) || draft[g.key])) return add();
       const note = $('#' + nid(id + '-new-note'));
       if (note) note.textContent = waiting();
       const line = document.getElementById(nid('x-' + x.name + '-line'));
